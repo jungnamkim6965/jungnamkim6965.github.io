@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>[LS PLC / Modbus] XGK-CPUSN P2P 통신 시 M1000 비트 주소 함정 해결기 (M0100으로 들어가는 이유)</title>
+<meta name="description" content="XGK-CPUSN Cnet Modbus RTU 마스터 P2P에서 Discrete Inputs 저장 영역을 M01000으로 적으면 M1000이 아니라 M0100.0으로 들어갑니다. BIT 디바이스 주소 체계(워드 4자리 + 비트 1자리)와 올바른 표기(M10000, M10020) 정리.">
+<meta property="og:title" content="XGK-CPUSN P2P 통신 시 M1000 비트 주소 함정 해결기">
+<meta property="og:description" content="통신은 Comm.-Nrml RS 02로 정상인데 M1000이 전부 0인 이유 — BIT 디바이스는 워드 4자리 + 비트 1자리 구조.">
+<meta property="og:image" content="../images/blog-02-xgk-modbus-bit.png">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+  :root{
+    --bg:#f6f7fb;
+    --surface:#ffffff;
+    --ink:#111726;
+    --ink-soft:#4d5768;
+    --ink-mute:#7b8598;
+    --line:#e4e8f0;
+    --accent:#2058e0;
+    --accent-soft:#eaf0ff;
+    --dark:#0b1220;
+    --radius:18px;
+    --max:760px;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%; scroll-behavior:smooth}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,"Segoe UI",Roboto,"Malgun Gothic","Apple SD Gothic Neo",sans-serif;
+    line-height:1.78; letter-spacing:-0.01em;
+    -webkit-font-smoothing:antialiased;
+  }
+  a{color:inherit; text-decoration:none}
+  .wrap{max-width:var(--max); margin:0 auto; padding:0 22px}
+  .wrap.wide{max-width:1080px}
+
+  header.site{
+    position:sticky; top:0; z-index:20;
+    background:rgba(246,247,251,.84);
+    backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+    border-bottom:1px solid rgba(228,232,240,.9);
+  }
+  .nav{display:flex; align-items:center; justify-content:space-between; height:60px; gap:16px; max-width:1080px; margin:0 auto; padding:0 22px}
+  .brand{display:flex; align-items:center; gap:10px; font-weight:800; letter-spacing:-0.02em; font-size:15px}
+  .brand .mark{
+    width:28px; height:28px; border-radius:9px; display:grid; place-items:center;
+    background:linear-gradient(145deg,#2f6bff,#0b3bb3); color:#fff; font-size:13px; font-weight:800;
+    box-shadow:0 6px 14px rgba(32,88,224,.28);
+  }
+  .back{font-size:13.5px; font-weight:700; color:var(--ink-soft); padding:7px 11px; border-radius:9px; transition:background .18s,color .18s}
+  .back:hover{background:#fff; color:var(--accent)}
+
+  .article{padding:44px 0 8px}
+  .meta-line{display:flex; flex-wrap:wrap; align-items:center; gap:10px; font-size:12.5px; font-weight:700; color:var(--accent); margin-bottom:16px}
+  .meta-line .dot{width:4px; height:4px; border-radius:50%; background:#c2cde3}
+  .meta-line .date,.meta-line .read-time{color:var(--ink-mute); font-weight:600}
+  h1.title{
+    margin:0 0 22px; font-size:clamp(24px,4.4vw,37px); line-height:1.34;
+    letter-spacing:-0.035em; font-weight:800;
+  }
+  .summary{
+    background:var(--accent-soft); border:1px solid #d8e4ff; border-radius:14px;
+    padding:16px 18px; font-size:14.5px; color:#1c2a46; margin:0 0 30px;
+  }
+  .summary b{color:#14379a}
+
+  article main p{margin:0 0 18px; font-size:16px; color:#26303f}
+  article main b, article main strong{font-weight:700; color:#0d1424}
+  main code{
+    font-family:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;
+    font-size:.88em; background:#eef2f9; border:1px solid #e0e7f3;
+    padding:1px 6px; border-radius:6px; color:#123a91; white-space:nowrap;
+  }
+  main h2{
+    margin:44px 0 16px; font-size:20px; line-height:1.45; letter-spacing:-0.03em; font-weight:800;
+    padding-top:8px;
+  }
+  main h2::before{
+    content:""; display:block; width:34px; height:3px; border-radius:3px;
+    background:linear-gradient(90deg,#2f6bff,#8fb2ff); margin-bottom:12px;
+  }
+  main h3{margin:28px 0 12px; font-size:17px; letter-spacing:-0.02em}
+  hr{border:0; border-top:1px solid var(--line); margin:34px 0}
+  ul,ol{margin:0 0 20px; padding-left:22px; color:#26303f; font-size:15.5px}
+  li{margin:7px 0}
+  li > b{color:#0d1424}
+
+  figure{margin:26px 0; border-radius:16px; overflow:hidden; border:1px solid var(--line); background:#fff}
+  figure img{display:block; width:100%; height:auto}
+  figure.narrow{background:transparent; border:0; overflow:visible; text-align:center}
+  figure.narrow img{width:auto; max-width:100%; margin:0 auto; border:1px solid var(--line); border-radius:12px; box-shadow:0 14px 32px -26px rgba(16,24,40,.65)}
+  figure.narrow figcaption{border-top:0; background:transparent; padding:10px 2px 0}
+  figcaption{padding:11px 15px; font-size:12.5px; color:var(--ink-mute); border-top:1px solid var(--line); background:#fbfcfe}
+
+  .table-wrap{margin:22px 0; overflow-x:auto; border:1px solid var(--line); border-radius:14px; background:#fff}
+  table{width:100%; border-collapse:collapse; font-size:14.5px}
+  th,td{padding:11px 13px; text-align:left; border-bottom:1px solid var(--line); vertical-align:top}
+  th{background:#f7f9fd; font-size:12.5px; font-weight:800; color:#2a3550; white-space:nowrap}
+  tbody tr:last-child td{border-bottom:0}
+  td code{white-space:nowrap}
+  td.ok{color:#12603a; font-weight:700}
+  td.ng{color:#a12a2a; font-weight:700}
+  .muted{color:var(--ink-mute)}
+
+  .codeblock{
+    margin:22px 0; border-radius:14px; overflow:hidden; border:1px solid #1b2436;
+    background:#0d1422; box-shadow:0 18px 40px -28px rgba(8,15,35,.9);
+  }
+  .codeblock .bar{
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+    padding:9px 14px; background:#121a2b; border-bottom:1px solid #1e2941;
+    font-size:12px; font-weight:700; color:#9fb0cf; letter-spacing:0;
+  }
+  .codeblock .bar .dots{display:flex; gap:5px}
+  .codeblock .bar .dots i{width:9px; height:9px; border-radius:50%; background:#33415c; display:block}
+  .codeblock pre{
+    margin:0; padding:16px 16px 18px; overflow-x:auto;
+    font-family:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;
+    font-size:13px; line-height:1.75; color:#dce6f7; tab-size:2;
+  }
+  .codeblock pre::-webkit-scrollbar{height:9px}
+  .codeblock pre::-webkit-scrollbar-thumb{background:#2b3852; border-radius:8px}
+  main .codeblock code, .codeblock code{background:none; border:0; padding:0; color:inherit; white-space:pre; font-size:inherit}
+
+  .note{
+    margin:20px 0; padding:14px 16px; border-radius:12px; font-size:14.5px;
+    background:#fff8ea; border:1px solid #f3e2bd; color:#5a4a22;
+  }
+  .note b{color:#7a5a10}
+
+  .tags{display:flex; flex-wrap:wrap; gap:6px; margin:34px 0 0}
+  .tag{font-size:12.5px; font-weight:700; color:#1b46b4; background:var(--accent-soft); border:1px solid #d8e4ff; border-radius:8px; padding:5px 10px}
+
+  .pager{display:flex; justify-content:space-between; gap:12px; margin:40px 0 0; padding-top:22px; border-top:1px solid var(--line)}
+  .pager a{
+    display:inline-flex; align-items:center; gap:8px; font-size:14px; font-weight:700; color:var(--accent);
+    background:#fff; border:1px solid var(--line); border-radius:11px; padding:10px 14px; transition:border-color .18s,transform .18s;
+  }
+  .pager a:hover{border-color:#c7d5ef; transform:translateY(-1px)}
+
+  footer.site{margin-top:52px; padding:26px 0 46px; border-top:1px solid var(--line)}
+  .foot{display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; color:var(--ink-mute); font-size:13px}
+  .foot a{color:var(--ink-soft); font-weight:600}
+  .foot a:hover{color:var(--accent)}
+
+  @media (max-width:640px){
+    body{line-height:1.75}
+    .article{padding:28px 0 4px}
+    article main p{font-size:15.5px}
+    main h2{font-size:18px; margin-top:36px}
+    ul,ol{font-size:15px; padding-left:20px}
+    .codeblock pre{font-size:12px; padding:14px 12px}
+    .codeblock .bar{font-size:11.5px}
+    table{font-size:13.5px}
+    th,td{padding:9px 10px}
+  }
+</style>
+</head>
+<body>
+
+<header class="site">
+  <div class="nav">
+    <a class="brand" href="../index.html">
+      <span class="mark">JN</span>
+      <span>CDU · LS PLC · HMI 자동화 노트</span>
+    </a>
+    <a class="back" href="../index.html">← 목록으로</a>
+  </div>
+</header>
+
+<main class="wrap article">
+  <div class="meta-line">
+    <span>LS PLC / Modbus</span>
+    <span class="dot"></span>
+    <span class="date">2026. 12. 16</span>
+    <span class="dot"></span>
+    <span class="read-time">약 5분</span>
+  </div>
+
+  <h1 class="title">[LS PLC / Modbus] XGK-CPUSN P2P 통신 시 M1000 비트 주소 함정 해결기 (M0100으로 들어가는 이유)</h1>
+
+  <div class="summary">
+    <b>한 줄 요약</b> — XGK CPU에서 <b>BIT 디바이스</b> 주소는 <code>워드 4자리 + 비트 1자리(0~F)</code> 구조입니다.
+    P2P 저장 영역에 <code>M01000</code>이라고 적으면 <code>M1000</code> 워드가 아니라 <b><code>M0100</code> 워드의 0번 비트</b>로 들어갑니다.
+    <code>M1000</code> 워드부터 받으려면 <b><code>M10000</code></b>(다음 32비트는 <b><code>M10020</code></b>)처럼 비트 자리를 붙여 적어야 합니다.
+  </div>
+
+  <main>
+
+    <p>
+      XGK-CPUSN의 Cnet 모듈을 Modbus RTU 마스터로 두고, 상대 장비의 <b>Discrete Inputs</b>와 <b>Input Registers</b>를 P2P로 읽어 오는 작업을 했습니다.
+      레지스터 쪽은 한 번에 붙었는데, 비트(Discrete Inputs) 쪽만 <b>통신은 정상인데 값이 안 들어오는</b> 상황이 나왔습니다.
+    </p>
+    <p>
+      로그도 에러도 전부 정상이라서 한참 헤맸고, 결국 원인은 <b>P2P 저장 영역에 적은 M 주소 표기 한 글자</b>였습니다.
+      같은 함정을 다시 만나지 않으려고 현장 순서대로 정리해 둡니다.
+    </p>
+
+    <figure>
+      <img src="../images/blog-02-xgk-modbus-bit.png" alt="XGK PLC와 Modbus 마스터 장비 사이에서 비트 데이터가 워드 단위로 전달되는 개념도">
+      <figcaption>Modbus는 비트를 1개씩 주고받지만, PLC 쪽에서는 결국 워드(16비트) 단위로 자리를 잡습니다. 그 자리를 어떻게 적느냐가 이번 문제의 핵심이었습니다.</figcaption>
+    </figure>
+
+    <hr>
+
+    <h2>1. 겪었던 현상 — 통신은 정상, 값은 0</h2>
+    <p>
+      Cnet P2P 파라미터는 아래처럼 두 종류를 함께 설정했습니다.
+    </p>
+    <ul>
+      <li><code>Input Registers</code>(<code>0x30000~</code>) → 저장 영역 <code>D11000</code> : <b>정상 수신</b></li>
+      <li><code>Discrete Inputs</code>(<code>0x10000</code>, 32비트) → 저장 영역 <code>M01000</code> : <b>값이 전부 0</b></li>
+    </ul>
+    <p>
+      통신 상태 창(<code>Mdbus</code>)에는 <code>Comm.-Nrml RS 02</code>로 <b>정상 응답</b>이 계속 올라오고 있었습니다.
+      즉 요청은 나가고 응답도 받고 있는데, XG5000 모니터에서 <code>M1000</code> 행만 전부 <code>0</code>으로 보이는 상태였습니다.
+    </p>
+
+    <figure>
+      <img src="../images/xgk-modbus-m1000-empty.jpg" alt="XG5000 디바이스 모니터에서 M1000 행이 모두 0으로 표시되고, Mdbus 상태 창에는 Comm.-Nrml RS 02 정상 응답이 표시된 화면">
+      <figcaption>왼쪽 <b>Mdbus</b> 상태 창은 <code>Comm.-Nrml RS 02</code>로 정상, 오른쪽 <b>디바이스 모니터</b>의 <code>M1000</code> 행은 전부 <code>0</code>. 통신 문제가 아니라는 걸 이 화면으로 먼저 확인했습니다.</figcaption>
+    </figure>
+
+    <p>
+      여기서 <b>통신 설정·배선·슬레이브 번호를 다시 보는 쪽으로 시간을 쓰면 한참 돌아갑니다.</b>
+      응답이 정상이라면 남은 건 <b>“받은 값을 어디에 넣었나”</b> 하나입니다.
+    </p>
+
+    <h2>2. 원인 — XGK의 BIT 주소는 <code>워드 4자리 + 비트 1자리</code></h2>
+    <p>
+      XGK에서 <b>워드 디바이스(<code>D</code>)</b>는 숫자가 그대로 <b>워드 번호</b>입니다. <code>D11000</code>은 <code>D11000</code> 워드입니다.
+    </p>
+    <p>
+      그런데 <b>비트 디바이스(<code>M</code>, <code>P</code>, <code>K</code> 등)</b>는 다릅니다.
+      주소의 <b>앞 4자리는 워드 번호</b>, <b>마지막 1자리는 그 워드 안의 비트 번호(16진수 0~F)</b>로 읽힙니다.
+    </p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>적은 표기</th><th>읽히는 방식</th><th>실제로 들어가는 자리</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>D11000</code></td><td>워드 디바이스 — 숫자 그대로</td><td class="ok">D11000 워드</td></tr>
+          <tr><td><code>M01000</code></td><td>앞 <code>0100</code> + 끝 <code>0</code></td><td class="ng">M0100 워드의 0번 비트 (M1000 아님)</td></tr>
+          <tr><td><code>M10000</code></td><td>앞 <code>1000</code> + 끝 <code>0</code></td><td class="ok">M1000 워드의 0번 비트</td></tr>
+          <tr><td><code>M10020</code></td><td>앞 <code>1002</code> + 끝 <code>0</code></td><td class="ok">M1002 워드의 0번 비트</td></tr>
+          <tr><td><code>M1001F</code></td><td>앞 <code>1001</code> + 끝 <code>F</code></td><td class="ok">M1001 워드의 15번 비트</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p>
+      정리하면, <b>5자리를 맞추려고 <code>M1000</code> 앞에 <code>0</code>을 채워 넣은 것이 화근</b>이었습니다.
+      <code>M01000</code>은 “M1000을 5자리로 쓴 것”이 아니라 <b>“M0100 워드의 0번 비트”</b>라는 다른 주소가 됩니다.
+      비트 자리는 <b>앞이 아니라 뒤에</b> 붙여야 합니다. <code>M1000</code> + <code>0</code> = <code>M10000</code>.
+    </p>
+
+    <div class="note">
+      <b>확인 방법</b> — 디바이스 모니터를 <code>M1000</code>이 아니라 <b><code>M0100</code></b>으로 올려 보면, 받은 값이 그 자리에 들어와 있는 것을 볼 수 있습니다.
+      값이 “안 들어온” 게 아니라 <b>다른 주소로 들어가 있었던</b> 것이죠. 이 한 번의 확인으로 원인이 바로 좁혀집니다.
+    </div>
+
+    <p>
+      Modbus는 <code>0x10000</code>부터 <b>1비트씩</b> 주고받습니다. 32비트를 요청하면 그 32개 비트가 PLC의 <b>2워드(32비트)</b> 자리를 채웁니다.
+      그래서 저장 시작 주소도 “몇 번째 워드의 몇 번 비트부터”로 잡아 줘야 하고, 그 표기가 위의 5자리 규칙을 따릅니다.
+    </p>
+
+    <h2>3. 해결 — 주소를 한 자리 늘려 다시 잡기</h2>
+    <p>
+      32비트씩 2블록을 <code>M1000</code>부터 받는 경우, P2P 저장 영역은 이렇게 잡으면 됩니다.
+    </p>
+
+    <div class="codeblock">
+      <div class="bar">
+        <span>Cnet P2P 파라미터 · Discrete Inputs 저장 영역</span>
+        <span class="dots"><i></i><i></i><i></i></span>
+      </div>
+<pre><code>[ 블록 1 ]
+  Function   : Discrete Inputs   (0x10000)
+  Size       : 32 bit
+  Save Area  : SAVE1  M10000     <- M1000.0 ~ M1001.F
+
+[ 블록 2 ]
+  Function   : Discrete Inputs   (0x10020)
+  Size       : 32 bit
+  Save Area  : SAVE1  M10020     <- M1002.0 ~ M1003.F
+
+[ 잘못 적었던 값 ]
+  Save Area  : SAVE1  M01000     X  -> M1000 이 아니라 M0100.0 으로 들어감</code></pre>
+    </div>
+
+    <ul>
+      <li><b>블록 1</b> : <code>0x10000</code>부터 32비트 → <code>M10000</code> (<code>M1000.0 ~ M1001.F</code>)</li>
+      <li><b>블록 2</b> : <code>0x10020</code>부터 32비트 → <code>M10020</code> (<code>M1002.0 ~ M1003.F</code>)</li>
+    </ul>
+    <p>
+      두 번째 블록이 <code>M10020</code>인 이유도 같습니다. 32비트 = 2워드라서 다음 블록은 <b>워드 번호가 2 증가</b>합니다.
+      <code>M1000</code> 다음은 <code>M1002</code>, 그것을 5자리로 적으면 <code>M10020</code>입니다.
+    </p>
+
+    <div class="note">
+      <b>참고</b> — 비트 번호 자리에 <code>F</code>까지가 들어가므로, 워드 안에서 중간 비트부터 받고 싶을 때도 같은 규칙입니다.
+      예를 들어 <code>M1001</code> 워드의 15번 비트부터 시작하려면 <code>M1001F</code>로 적습니다.
+    </div>
+
+    <h2>4. 다시 만나면 이 순서로 확인</h2>
+    <ol>
+      <li>통신 상태 창(<code>Mdbus</code>)에서 <code>Comm.-Nrml RS 02</code> 등 <b>정상 응답</b>인지 먼저 확인</li>
+      <li>정상이라면 배선·슬레이브 번호 대신 <b>P2P 저장 영역 주소</b>를 의심</li>
+      <li>비트 디바이스라면 <b>마지막 1자리가 비트 번호</b>인지 확인 — <code>M01000</code> 같은 앞자리 0 채움 금지</li>
+      <li>모니터를 <b>한 자리 앞 워드</b>(예: <code>M1000</code> → <code>M0100</code>)로 올려 값이 있는지 확인</li>
+      <li>수신 값이 실제로 맞는지 <b>원본 장비 비트 순서</b>와 대조</li>
+    </ol>
+    <p>
+      워드(레지스터)는 잘 붙는데 비트만 안 붙는다면, 십중팔구 이 주소 표기 문제입니다.
+      통신 설정을 다시 만지기 전에 <b>모니터 주소부터 한 칸 내려서</b> 확인해 보시면 훨씬 빨리 끝납니다.
+    </p>
+
+    <div class="tags">
+      <span class="tag">#LSPLC</span>
+      <span class="tag">#XGK</span>
+      <span class="tag">#XGKCPUSN</span>
+      <span class="tag">#Modbus</span>
+      <span class="tag">#P2P</span>
+      <span class="tag">#비트주소</span>
+      <span class="tag">#M0100</span>
+      <span class="tag">#XG5000</span>
+      <span class="tag">#통신설정</span>
+    </div>
+
+    <div class="pager">
+      <a href="01-xgk-proface-time-sync.html">← 1편 · 시간 동기화</a>
+      <a href="../index.html">글 목록 →</a>
+    </div>
+
+  </main>
+</main>
+
+<footer class="site">
+  <div class="wrap foot">
+    <span>© 2026 CDU · LS PLC · HMI 자동화 노트</span>
+    <a href="../index.html">홈으로</a>
+  </div>
+</footer>
+
+</body>
+</html>
