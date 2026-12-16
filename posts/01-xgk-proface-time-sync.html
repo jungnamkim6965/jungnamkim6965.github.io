@@ -88,6 +88,7 @@
 
   figure{margin:26px 0; border-radius:16px; overflow:hidden; border:1px solid var(--line); background:#fff}
   figure img{display:block; width:100%; height:auto}
+  figure.narrow img{width:auto; max-width:100%; margin:0 auto;}
   figcaption{padding:11px 15px; font-size:12.5px; color:var(--ink-mute); border-top:1px solid var(--line); background:#fbfcfe}
 
   .codeblock{
@@ -239,7 +240,7 @@
       GP-Pro EX에서 <b><code>[공통 설정] → [시각 갱신 설정]</code></b>으로 들어가 처음부터 아래 6개 워드 기준으로 설정합니다.
     </p>
 
-    <figure>
+    <figure class="narrow">
       <img src="../images/proface-time-sync-setup.jpg" alt="GP-Pro EX 시각 갱신 설정 창: PLC1, 주기 60분, 일반화 체크, [PLC1]D000100, 읽기 영역 크기 6, 16비트 BCD, D000100~D000105 매핑">
       <figcaption>GP-Pro EX 한글판 <b>시각 갱신 설정</b> 창. 읽기 영역 크기를 <b>6</b>으로 두면 아래 6개 매핑이 한 번에 활성화됩니다.</figcaption>
     </figure>
