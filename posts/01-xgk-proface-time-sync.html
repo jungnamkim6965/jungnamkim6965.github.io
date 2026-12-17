@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="ko" data-title-ko="[LS PLC / 프로페이스] XGK-CPUSN ↔ PFXST6600WADE 시간 동기화 한 번에 끝내기 (DATERD2 에러 우회 포함)" data-title-en="[LS PLC / Pro-face] XGK-CPUSN ↔ PFXST6600WADE clock sync in one pass (with the DATERD2 workaround)" data-desc-ko="XGK-CPUSN의 F0053~F0055 시계 값을 6워드로 쪼개 Pro-face GP-Pro EX 시각 갱신 설정에 연결하는 방법. DATERD2 E2000 에러 우회 래더 포함." data-desc-en="How to split the XGK-CPUSN clock in F0053~F0055 into six words and wire them into Pro-face GP-Pro EX Time Update settings, including the ladder that avoids the DATERD2 E2000 error.">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,6 +8,16 @@
 <meta property="og:title" content="XGK-CPUSN ↔ PFXST6600WADE 시간 동기화 한 번에 끝내기">
 <meta property="og:description" content="F0053~F0055 → D00100~D00105 6워드 변환 래더와 GP-Pro EX 시각 갱신 설정.">
 <meta property="og:image" content="../images/blog-01-xgk-proface-sync.png">
+<script>
+  (function(){try{
+    var k=localStorage.getItem('blog_lang'), p=new URLSearchParams(location.search).get('lang');
+    var l=((p||k||'')+'').toLowerCase();
+    if(l!=='ko'&&l!=='en'){ l=((navigator.language||'ko')+'').toLowerCase().indexOf('en')===0?'en':'ko'; }
+    document.documentElement.lang=l;
+    var t=document.documentElement.getAttribute('data-title-'+l);
+    if(t){ document.title=t; }
+  }catch(e){}})();
+</script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <style>
   :root{
@@ -35,6 +45,24 @@
   .wrap{max-width:var(--max); margin:0 auto; padding:0 22px}
   .wrap.wide{max-width:1080px}
 
+  /* language switch */
+  html[lang="en"] [data-lang="ko"]{display:none !important}
+  html[lang="ko"] [data-lang="en"]{display:none !important}
+  .lang-switch{
+    display:inline-flex; align-items:center; gap:2px; padding:3px;
+    background:#fff; border:1px solid var(--line); border-radius:999px;
+    box-shadow:0 1px 2px rgba(16,24,40,.05);
+  }
+  .lang-switch button{
+    appearance:none; -webkit-appearance:none; border:0; background:transparent; color:var(--ink-mute);
+    font-family:inherit; font-size:12px; font-weight:800; letter-spacing:.03em; line-height:1;
+    padding:5px 9px; border-radius:999px; cursor:pointer;
+    transition:background .18s ease, color .18s ease;
+  }
+  .lang-switch button:hover{color:var(--accent)}
+  .lang-switch button.on{background:var(--accent); color:#fff}
+  .lang-switch button:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+
   header.site{
     position:sticky; top:0; z-index:20;
     background:rgba(246,247,251,.84);
@@ -47,8 +75,10 @@
     width:28px; height:28px; border-radius:9px; display:grid; place-items:center;
     background:linear-gradient(145deg,#2f6bff,#0b3bb3); color:#fff; font-size:13px; font-weight:800;
     box-shadow:0 6px 14px rgba(32,88,224,.28);
+    flex:none;
   }
-  .back{font-size:13.5px; font-weight:700; color:var(--ink-soft); padding:7px 11px; border-radius:9px; transition:background .18s,color .18s}
+  .nav-right{display:flex; align-items:center; gap:10px; flex:none}
+  .back{font-size:13.5px; font-weight:700; color:var(--ink-soft); padding:7px 11px; border-radius:9px; transition:background .18s,color .18s; white-space:nowrap}
   .back:hover{background:#fff; color:var(--accent)}
 
   .article{padding:44px 0 8px}
@@ -142,6 +172,14 @@
     ul,ol{font-size:15px; padding-left:20px}
     .codeblock pre{font-size:12px; padding:14px 12px}
     .codeblock .bar{font-size:11.5px}
+    .nav{height:56px; gap:8px; padding:0 14px}
+    .nav-right{gap:6px}
+    .lang-switch{padding:2px}
+    .lang-switch button{padding:5px 7px; font-size:11px}
+    .back{padding:6px 7px; font-size:12.5px}
+  }
+  @media (max-width:460px){
+    .brand .word{display:none}
   }
 </style>
 </head>
@@ -151,13 +189,21 @@
   <div class="nav">
     <a class="brand" href="../index.html">
       <span class="mark">JN</span>
-      <span>CDU · LS PLC · HMI 자동화 노트</span>
+      <span class="word">CDU · LS PLC · HMI <span data-lang="ko">자동화 노트</span><span data-lang="en">Automation Notes</span></span>
     </a>
-    <a class="back" href="../index.html">← 목록으로</a>
+    <div class="nav-right">
+      <span class="lang-switch" role="group" aria-label="Language / 언어">
+        <button type="button" data-set-lang="ko" aria-pressed="true" lang="ko">KO</button>
+        <button type="button" data-set-lang="en" aria-pressed="false" lang="en">EN</button>
+      </span>
+      <a class="back" href="../index.html"><span data-lang="ko">← 목록으로</span><span data-lang="en">← All posts</span></a>
+    </div>
   </div>
 </header>
 
 <main class="wrap article">
+
+<div data-lang="ko">
   <div class="meta-line">
     <span>LS PLC / Pro-face</span>
     <span class="dot"></span>
@@ -286,18 +332,198 @@
 
     <div class="pager">
       <a href="../index.html">← 글 목록</a>
-      <a href="https://github.com/jungnamkim6965/jungnamkim6965.github.io" target="_blank" rel="noopener">GitHub 저장소</a>
+      <a href="02-xgk-modbus-m0100-bit-address.html">2편 · M1000 비트 주소 함정 →</a>
     </div>
 
   </main>
+</div>
+
+<div data-lang="en">
+  <div class="meta-line">
+    <span>LS PLC / Pro-face</span>
+    <span class="dot"></span>
+    <span class="date">Dec 16, 2026</span>
+    <span class="dot"></span>
+    <span class="read-time">6 min read</span>
+  </div>
+
+  <h1 class="title">[LS PLC / Pro-face] XGK-CPUSN ↔ PFXST6600WADE clock sync in one pass (with the DATERD2 workaround)</h1>
+
+  <div class="summary">
+    <b>In one line</b> — The XGK clock relays <code>F0053~F0055</code> pack two fields into each word, so GP-Pro EX cannot read them as they are.
+    Split year, month, day, hour, minute and second into six words <code>D00100~D00105</code> in the ladder, then set the read area size to <b>6</b> in GP-Pro EX <b>Time Update Settings</b>. That is the whole job.
+  </div>
+
+  <main>
+
+    <p>
+      Once you tie an LS Electric XGK PLC (<code>XGK-CPUSN</code>) to a Pro-face touch panel (<code>PFXST6600WADE</code>, ST6000 series) on site,
+      you will need the <b>PLC clock and the panel clock to agree</b> — alarm history and run logs are stamped with them.
+    </p>
+    <p>
+      The manual sends you to the <code>DATERD2</code> instruction, and on a CPU below firmware V1.7 that ends in a compile error (<code>E2000</code>).
+      Read the special relays <code>F0053~F0055</code> directly and the values come out two to a word, which is the other surprise.
+    </p>
+    <p>
+      What follows is the full path for <b>synchronising the Pro-face panel to the PLC clock (method 1)</b>: an XGK ladder that also passes on older CPUs,
+      then the <b>six-word (<code>D100~D105</code>) setup</b> in GP-Pro EX, in order from the start.
+    </p>
+
+    <figure>
+      <img src="../images/blog-01-xgk-proface-sync.png" alt="Concept diagram of an XGK PLC rack and a Pro-face touch panel linked by clock synchronisation">
+      <figcaption>The PLC is the time master; the panel reads the six words on a cycle and refreshes its own clock.</figcaption>
+    </figure>
+
+    <hr>
+
+    <h2>1. Why F0053~F0055 cannot be used directly</h2>
+    <p>Each XGK clock special relay holds two items packed as BCD in one 16-bit word.</p>
+    <ul>
+      <li><code>F0053</code> : high byte <b>month</b> / low byte <b>year</b> (e.g. <code>1226</code> → December 2026)</li>
+      <li><code>F0054</code> : high byte <b>hour</b> / low byte <b>day</b></li>
+      <li><code>F0055</code> : high byte <b>second</b> / low byte <b>minute</b></li>
+    </ul>
+    <p>
+      Pro-face GP-Pro EX time update (user-defined), on the other hand, only reads
+      when <b>year, month, day, hour, minute and second each sit in their own word — six words in total</b>.
+    </p>
+
+    <h2>2. The PLC side (XGK-CPUSN ladder)</h2>
+    <p>
+      Split the six fields into an empty data register area, here <code>D00100 ~ D00105</code>.<br>
+      <em>(If your CPU version supports <code>WTOB F0053 D00100 3</code>, that one line does it. When you get a version error, the basic instruction combination below passes every time.)</em>
+    </p>
+
+    <div class="codeblock">
+      <div class="bar">
+        <span>XGK-CPUSN · ladder (F00099: always ON)</span>
+        <span class="dots"><i></i><i></i><i></i></span>
+      </div>
+<pre><code>|  F00099  |--+-[ WAND   F0053  h00FF  D00100 ]   (D100: year)
+              |-[ MOV    F0053  D00101 ]
+              |-[ SWAP   D00101 ]
+              |-[ WAND   D00101 h00FF  D00101 ]   (D101: month)
+              |-[ WAND   F0054  h00FF  D00102 ]   (D102: day)
+              |-[ MOV    F0054  D00103 ]
+              |-[ SWAP   D00103 ]
+              |-[ WAND   D00103 h00FF  D00103 ]   (D103: hour)
+              |-[ WAND   F0055  h00FF  D00104 ]   (D104: minute)
+              |-[ MOV    F0055  D00105 ]
+              |-[ SWAP   D00105 ]
+              +-[ WAND   D00105 h00FF  D00105 ]   (D105: second)</code></pre>
+    </div>
+
+    <div class="note">
+      <b>Note</b> — <code>F00099</code> is the XGK always-ON special relay.
+      <code>WAND</code> keeps the low byte; for the items that live in the high byte (month, hour, second) go <code>MOV → SWAP → WAND</code>.
+    </div>
+
+    <h2>3. Pro-face side: GP-Pro EX Time Update (six-word mapping)</h2>
+    <p>
+      In GP-Pro EX open <b><code>[Common Settings] → [Time Update Settings]</code></b> and set it up against these six words from the start.
+    </p>
+
+    <figure class="narrow">
+      <img src="../images/proface-time-sync-setup.jpg" alt="GP-Pro EX Time Update Settings dialog: PLC1, 60-minute cycle, Generalize ticked, [PLC1]D000100, read area size 6, 16-bit BCD, D000100~D000105 mappings">
+      <figcaption>The <b>Time Update Settings</b> dialog in the Korean build of GP-Pro EX. With read area size <b>6</b>, all six mappings below go live at once.</figcaption>
+    </figure>
+
+    <ol>
+      <li>Tick <b>Use time update</b> → source device: <code>PLC1</code></li>
+      <li><b>Update trigger</b>: <code>Cyclic</code>, every <code>60</code> minutes</li>
+      <li>Tick <b>Generalize</b>, then set the six words
+        <ul>
+          <li><b>Start address of time area</b>: <code>[PLC1]D000100</code></li>
+          <li><b>Read area size</b>: <b>6</b> — set it to <code>6</code> from the start so year through second are read in one go</li>
+          <li><b>Format</b>: <code>Word</code> / <b>Data type</b>: <code>16-bit BCD</code></li>
+        </ul>
+      </li>
+      <li>Check the six mappings below
+        <ul>
+          <li><code>[PLC1]D000100</code> : year &nbsp;·&nbsp; <code>[PLC1]D000101</code> : month &nbsp;·&nbsp; <code>[PLC1]D000102</code> : day</li>
+          <li><code>[PLC1]D000103</code> : hour &nbsp;·&nbsp; <code>[PLC1]D000104</code> : minute &nbsp;·&nbsp; <code>[PLC1]D000105</code> : second</li>
+        </ul>
+      </li>
+    </ol>
+
+    <h2>4. Last check of the clock</h2>
+    <p>
+      In the XG5000 menu press <b><code>[Online] → [PLC Information] → [PLC Clock] → [Synchronize with PC Clock]</code></b> once.
+      The PLC takes the current time from the PC, and the Pro-face panel picks it up on its next update.
+    </p>
+
+    <div class="tags">
+      <span class="tag">#LSPLC</span>
+      <span class="tag">#XGK</span>
+      <span class="tag">#XGKCPUSN</span>
+      <span class="tag">#XG5000</span>
+      <span class="tag">#Proface</span>
+      <span class="tag">#GPProEX</span>
+      <span class="tag">#ST6000</span>
+      <span class="tag">#TimeSync</span>
+      <span class="tag">#PLCBasics</span>
+    </div>
+
+    <div class="pager">
+      <a href="../index.html">← All posts</a>
+      <a href="02-xgk-modbus-m0100-bit-address.html">Post 2 · The M1000 bit-address trap →</a>
+    </div>
+
+  </main>
+</div>
+
 </main>
 
 <footer class="site">
   <div class="wrap foot">
-    <span>© 2026 CDU · LS PLC · HMI 자동화 노트</span>
-    <a href="../index.html">홈으로</a>
+    <span>© 2026 CDU · LS PLC · HMI <span data-lang="ko">자동화 노트</span><span data-lang="en">Automation Notes</span></span>
+    <a href="../index.html"><span data-lang="ko">홈으로</span><span data-lang="en">Home</span></a>
   </div>
 </footer>
+
+<script>
+(function(){
+  var KEY='blog_lang';
+  var root=document.documentElement;
+  function norm(v){ v=(''+(v||'')).toLowerCase(); return (v==='ko'||v==='en')?v:null; }
+  function apply(lang,save){
+    if(lang!=='ko'&&lang!=='en') lang='ko';
+    root.setAttribute('lang',lang);
+    var t=root.getAttribute('data-title-'+lang);
+    if(t){
+      document.title=t;
+      var ot=document.querySelector('meta[property="og:title"]');
+      if(ot) ot.setAttribute('content',t);
+    }
+    var d=root.getAttribute('data-desc-'+lang);
+    if(d){
+      var m=document.querySelector('meta[name="description"]'); if(m) m.setAttribute('content',d);
+      var od=document.querySelector('meta[property="og:description"]'); if(od) od.setAttribute('content',d);
+    }
+    var btns=document.querySelectorAll('[data-set-lang]');
+    for(var i=0;i<btns.length;i++){
+      var on=btns[i].getAttribute('data-set-lang')===lang;
+      if(on){ btns[i].classList.add('on'); } else { btns[i].classList.remove('on'); }
+      btns[i].setAttribute('aria-pressed',on?'true':'false');
+    }
+    if(save){ try{ localStorage.setItem(KEY,lang); }catch(e){} }
+    try{
+      var u=new URL(location.href);
+      if(save||u.searchParams.has('lang')){
+        u.searchParams.set('lang',lang);
+        history.replaceState(null,'',u.toString());
+      }
+    }catch(e){}
+  }
+  var btns=document.querySelectorAll('[data-set-lang]');
+  for(var i=0;i<btns.length;i++){
+    btns[i].addEventListener('click',function(){ apply(this.getAttribute('data-set-lang'),true); });
+  }
+  var p=norm(new URLSearchParams(location.search).get('lang'));
+  var cur=norm(root.getAttribute('lang'))||'ko';
+  apply(p||cur,p?true:false);
+})();
+</script>
 
 </body>
 </html>

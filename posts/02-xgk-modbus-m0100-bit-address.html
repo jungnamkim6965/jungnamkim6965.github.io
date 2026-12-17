@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="ko" data-title-ko="[LS PLC / Modbus] XGK-CPUSN P2P 통신 시 M1000 비트 주소 함정 해결기 (M0100으로 들어가는 이유)" data-title-en="[LS PLC / Modbus] XGK-CPUSN P2P: why M1000 stayed all zeros (the M0100 bit-address trap)" data-desc-ko="XGK-CPUSN Cnet Modbus RTU 마스터 P2P에서 Discrete Inputs 저장 영역을 M01000으로 적으면 M1000이 아니라 M0100.0으로 들어갑니다. BIT 디바이스 주소 체계(워드 4자리 + 비트 1자리)와 올바른 표기(M10000, M10020) 정리." data-desc-en="On an XGK-CPUSN Cnet Modbus RTU master, saving Discrete Inputs to M01000 fills bit 0 of word M0100, not M1000. How the BIT device address scheme works (four word digits + one bit digit) and the correct notation (M10000, M10020).">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,6 +8,16 @@
 <meta property="og:title" content="XGK-CPUSN P2P 통신 시 M1000 비트 주소 함정 해결기">
 <meta property="og:description" content="통신은 Comm.-Nrml RS 02로 정상인데 M1000이 전부 0인 이유 — BIT 디바이스는 워드 4자리 + 비트 1자리 구조.">
 <meta property="og:image" content="../images/blog-02-xgk-modbus-bit.png">
+<script>
+  (function(){try{
+    var k=localStorage.getItem('blog_lang'), p=new URLSearchParams(location.search).get('lang');
+    var l=((p||k||'')+'').toLowerCase();
+    if(l!=='ko'&&l!=='en'){ l=((navigator.language||'ko')+'').toLowerCase().indexOf('en')===0?'en':'ko'; }
+    document.documentElement.lang=l;
+    var t=document.documentElement.getAttribute('data-title-'+l);
+    if(t){ document.title=t; }
+  }catch(e){}})();
+</script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <style>
   :root{
@@ -35,6 +45,24 @@
   .wrap{max-width:var(--max); margin:0 auto; padding:0 22px}
   .wrap.wide{max-width:1080px}
 
+  /* language switch */
+  html[lang="en"] [data-lang="ko"]{display:none !important}
+  html[lang="ko"] [data-lang="en"]{display:none !important}
+  .lang-switch{
+    display:inline-flex; align-items:center; gap:2px; padding:3px;
+    background:#fff; border:1px solid var(--line); border-radius:999px;
+    box-shadow:0 1px 2px rgba(16,24,40,.05);
+  }
+  .lang-switch button{
+    appearance:none; -webkit-appearance:none; border:0; background:transparent; color:var(--ink-mute);
+    font-family:inherit; font-size:12px; font-weight:800; letter-spacing:.03em; line-height:1;
+    padding:5px 9px; border-radius:999px; cursor:pointer;
+    transition:background .18s ease, color .18s ease;
+  }
+  .lang-switch button:hover{color:var(--accent)}
+  .lang-switch button.on{background:var(--accent); color:#fff}
+  .lang-switch button:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+
   header.site{
     position:sticky; top:0; z-index:20;
     background:rgba(246,247,251,.84);
@@ -47,8 +75,10 @@
     width:28px; height:28px; border-radius:9px; display:grid; place-items:center;
     background:linear-gradient(145deg,#2f6bff,#0b3bb3); color:#fff; font-size:13px; font-weight:800;
     box-shadow:0 6px 14px rgba(32,88,224,.28);
+    flex:none;
   }
-  .back{font-size:13.5px; font-weight:700; color:var(--ink-soft); padding:7px 11px; border-radius:9px; transition:background .18s,color .18s}
+  .nav-right{display:flex; align-items:center; gap:10px; flex:none}
+  .back{font-size:13.5px; font-weight:700; color:var(--ink-soft); padding:7px 11px; border-radius:9px; transition:background .18s,color .18s; white-space:nowrap}
   .back:hover{background:#fff; color:var(--accent)}
 
   .article{padding:44px 0 8px}
@@ -159,6 +189,14 @@
     .codeblock .bar{font-size:11.5px}
     table{font-size:13.5px}
     th,td{padding:9px 10px}
+    .nav{height:56px; gap:8px; padding:0 14px}
+    .nav-right{gap:6px}
+    .lang-switch{padding:2px}
+    .lang-switch button{padding:5px 7px; font-size:11px}
+    .back{padding:6px 7px; font-size:12.5px}
+  }
+  @media (max-width:460px){
+    .brand .word{display:none}
   }
 </style>
 </head>
@@ -168,13 +206,21 @@
   <div class="nav">
     <a class="brand" href="../index.html">
       <span class="mark">JN</span>
-      <span>CDU · LS PLC · HMI 자동화 노트</span>
+      <span class="word">CDU · LS PLC · HMI <span data-lang="ko">자동화 노트</span><span data-lang="en">Automation Notes</span></span>
     </a>
-    <a class="back" href="../index.html">← 목록으로</a>
+    <div class="nav-right">
+      <span class="lang-switch" role="group" aria-label="Language / 언어">
+        <button type="button" data-set-lang="ko" aria-pressed="true" lang="ko">KO</button>
+        <button type="button" data-set-lang="en" aria-pressed="false" lang="en">EN</button>
+      </span>
+      <a class="back" href="../index.html"><span data-lang="ko">← 목록으로</span><span data-lang="en">← All posts</span></a>
+    </div>
   </div>
 </header>
 
 <main class="wrap article">
+
+<div data-lang="ko">
   <div class="meta-line">
     <span>LS PLC / Modbus</span>
     <span class="dot"></span>
@@ -343,14 +389,230 @@
     </div>
 
   </main>
+</div>
+
+<div data-lang="en">
+  <div class="meta-line">
+    <span>LS PLC / Modbus</span>
+    <span class="dot"></span>
+    <span class="date">Dec 16, 2026</span>
+    <span class="dot"></span>
+    <span class="read-time">5 min read</span>
+  </div>
+
+  <h1 class="title">[LS PLC / Modbus] XGK-CPUSN P2P: why M1000 stayed all zeros (the M0100 bit-address trap)</h1>
+
+  <div class="summary">
+    <b>In one line</b> — On an XGK CPU a <b>BIT device</b> address is <code>four word digits + one bit digit (0–F)</code>.
+    Type <code>M01000</code> as the P2P save area and the data does not land in the <code>M1000</code> word: it lands in <b>bit 0 of the <code>M0100</code> word</b>.
+    To start at the <code>M1000</code> word, put the bit digit <i>after</i> it — <b><code>M10000</code></b> (the next 32 bits: <b><code>M10020</code></b>).
+  </div>
+
+  <main>
+
+    <p>
+      I had the Cnet module in an XGK-CPUSN acting as a Modbus RTU master, reading another device's <b>Discrete Inputs</b> and <b>Input Registers</b> over P2P.
+      The registers worked first time. Only the bits (Discrete Inputs) misbehaved: <b>the comms were clean, but no values arrived</b>.
+    </p>
+    <p>
+      Logs and error counters were all normal, so I spent a while looking in the wrong place. The cause was <b>one character in the M address typed into the P2P save area</b>.
+      Here it is in the order it happened on site, so I do not walk into it twice.
+    </p>
+
+    <figure>
+      <img src="../images/blog-02-xgk-modbus-bit.png" alt="Concept diagram of bit data crossing from an XGK PLC to a Modbus master in word-sized blocks">
+      <figcaption>Modbus hands bits over one at a time, but on the PLC side they always take a word (16-bit) slot. How that slot is written was the whole problem.</figcaption>
+    </figure>
+
+    <hr>
+
+    <h2>1. What I saw — comms fine, values zero</h2>
+    <p>
+      The Cnet P2P parameters carried two entries side by side.
+    </p>
+    <ul>
+      <li><code>Input Registers</code>(<code>0x30000~</code>) → save area <code>D11000</code> : <b>received correctly</b></li>
+      <li><code>Discrete Inputs</code>(<code>0x10000</code>, 32 bits) → save area <code>M01000</code> : <b>every value zero</b></li>
+    </ul>
+    <p>
+      The communication status window (<code>Mdbus</code>) kept showing <code>Comm.-Nrml RS 02</code> — <b>normal responses</b>.
+      Requests were going out and responses coming back, yet in the XG5000 monitor only the <code>M1000</code> rows read <code>0</code>.
+    </p>
+
+    <figure class="breakout">
+      <a href="../images/xgk-modbus-m1000-empty.jpg" target="_blank" rel="noopener">
+        <img src="../images/xgk-modbus-m1000-empty.jpg" alt="XG5000 screenshot: every M1000 row in the device monitor reads 0 while the Mdbus status window shows Comm.-Nrml RS 02">
+      </a>
+      <figcaption>Left, the <b>Mdbus</b> status window reads <code>Comm.-Nrml RS 02</code>; right, every <code>M1000</code> row in the <b>device monitor</b> is <code>0</code>. This one screen already ruled out a communication problem. <span class="muted">(click to open full size)</span></figcaption>
+    </figure>
+
+    <p>
+      This is where re-checking baud rate, wiring and slave number costs half a day. <b>If the response is normal, only one question is left: where did the received value go?</b>
+    </p>
+
+    <h2>2. Cause — an XGK BIT address is <code>four word digits + one bit digit</code></h2>
+    <p>
+      For a <b>word device (<code>D</code>)</b> on XGK the number is the <b>word number</b> as it stands. <code>D11000</code> is the <code>D11000</code> word.
+    </p>
+    <p>
+      A <b>bit device (<code>M</code>, <code>P</code>, <code>K</code> and so on)</b> is different.
+      The <b>first four digits are the word number</b> and the <b>last digit is the bit number inside that word (hex 0–F)</b>.
+    </p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>What I typed</th><th>How it is read</th><th>Where it actually lands</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>D11000</code></td><td>word device — the number as it stands</td><td class="ok">D11000 word</td></tr>
+          <tr><td><code>M01000</code></td><td>first <code>0100</code> + last <code>0</code></td><td class="ng">bit 0 of the M0100 word (not M1000)</td></tr>
+          <tr><td><code>M10000</code></td><td>first <code>1000</code> + last <code>0</code></td><td class="ok">bit 0 of the M1000 word</td></tr>
+          <tr><td><code>M10020</code></td><td>first <code>1002</code> + last <code>0</code></td><td class="ok">bit 0 of the M1002 word</td></tr>
+          <tr><td><code>M1001F</code></td><td>first <code>1001</code> + last <code>F</code></td><td class="ok">bit 15 of the M1001 word</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p>
+      In short, <b>padding <code>M1000</code> with a leading <code>0</code> to reach five digits was the mistake</b>.
+      <code>M01000</code> is not “M1000 written with five digits”; it is a different address — <b>bit 0 of the M0100 word</b>.
+      The bit digit belongs <b>after</b> the word, not before it: <code>M1000</code> + <code>0</code> = <code>M10000</code>.
+    </p>
+
+    <div class="note">
+      <b>How to confirm</b> — set the device monitor to <b><code>M0100</code></b> instead of <code>M1000</code> and the received values are sitting right there.
+      They were never missing; they were <b>at a different address</b>. That single check narrows the cause immediately.
+    </div>
+
+    <p>
+      Modbus sends from <code>0x10000</code> <b>one bit at a time</b>. Ask for 32 bits and those 32 bits fill <b>two words (32 bits)</b> of the PLC.
+      So the save start address has to say “which bit of which word”, and that notation follows the five-digit rule above.
+    </p>
+
+    <h2>3. Fix — shift the address by one digit and set it again</h2>
+    <p>
+      To take two 32-bit blocks starting at <code>M1000</code>, the P2P save areas look like this.
+    </p>
+
+    <div class="codeblock">
+      <div class="bar">
+        <span>Cnet P2P parameters · Discrete Inputs save area</span>
+        <span class="dots"><i></i><i></i><i></i></span>
+      </div>
+<pre><code>[ Block 1 ]
+  Function   : Discrete Inputs   (0x10000)
+  Size       : 32 bit
+  Save Area  : SAVE1  M10000     <- M1000.0 ~ M1001.F
+
+[ Block 2 ]
+  Function   : Discrete Inputs   (0x10020)
+  Size       : 32 bit
+  Save Area  : SAVE1  M10020     <- M1002.0 ~ M1003.F
+
+[ What I had typed ]
+  Save Area  : SAVE1  M01000     X  -> not M1000; it lands in M0100.0</code></pre>
+    </div>
+
+    <ul>
+      <li><b>Block 1</b> : <code>0x10000</code> for 32 bits → <code>M10000</code> (<code>M1000.0 ~ M1001.F</code>)</li>
+      <li><b>Block 2</b> : <code>0x10020</code> for 32 bits → <code>M10020</code> (<code>M1002.0 ~ M1003.F</code>)</li>
+    </ul>
+    <p>
+      The second block is <code>M10020</code> for the same reason: 32 bits = 2 words, so the next block <b>starts two words later</b>.
+      After <code>M1000</code> comes <code>M1002</code>, and as five digits that is <code>M10020</code>.
+    </p>
+
+    <div class="note">
+      <b>Note</b> — the bit digit runs up to <code>F</code>, so starting part-way into a word follows the same rule.
+      To start at bit 15 of the <code>M1001</code> word, write <code>M1001F</code>.
+    </div>
+
+    <h2>4. The order to check next time</h2>
+    <ol>
+      <li>In the communication status window (<code>Mdbus</code>), first confirm a <b>normal response</b> such as <code>Comm.-Nrml RS 02</code></li>
+      <li>If it is normal, suspect the <b>P2P save address</b> before wiring or slave number</li>
+      <li>For a bit device, check that <b>the last digit is the bit number</b> — never pad a leading <code>0</code> like <code>M01000</code></li>
+      <li>Move the monitor to the <b>word one digit down</b> (e.g. <code>M1000</code> → <code>M0100</code>) and see whether the values are there</li>
+      <li>Compare the received bits with the <b>source device's bit order</b> to confirm they are actually right</li>
+    </ol>
+    <p>
+      When words (registers) connect but bits do not, it is almost always this notation.
+      Before touching the communication settings again, <b>drop the monitor address one digit</b> — it finishes far sooner.
+    </p>
+
+    <div class="tags">
+      <span class="tag">#LSPLC</span>
+      <span class="tag">#XGK</span>
+      <span class="tag">#XGKCPUSN</span>
+      <span class="tag">#Modbus</span>
+      <span class="tag">#P2P</span>
+      <span class="tag">#BitAddress</span>
+      <span class="tag">#M0100</span>
+      <span class="tag">#XG5000</span>
+      <span class="tag">#CommSetup</span>
+    </div>
+
+    <div class="pager">
+      <a href="01-xgk-proface-time-sync.html">← Post 1 · Clock sync</a>
+      <a href="03-xgk-proface-alarm-count.html">Post 3 · Counting 198 alarms →</a>
+    </div>
+
+  </main>
+</div>
+
 </main>
 
 <footer class="site">
   <div class="wrap foot">
-    <span>© 2026 CDU · LS PLC · HMI 자동화 노트</span>
-    <a href="../index.html">홈으로</a>
+    <span>© 2026 CDU · LS PLC · HMI <span data-lang="ko">자동화 노트</span><span data-lang="en">Automation Notes</span></span>
+    <a href="../index.html"><span data-lang="ko">홈으로</span><span data-lang="en">Home</span></a>
   </div>
 </footer>
+
+<script>
+(function(){
+  var KEY='blog_lang';
+  var root=document.documentElement;
+  function norm(v){ v=(''+(v||'')).toLowerCase(); return (v==='ko'||v==='en')?v:null; }
+  function apply(lang,save){
+    if(lang!=='ko'&&lang!=='en') lang='ko';
+    root.setAttribute('lang',lang);
+    var t=root.getAttribute('data-title-'+lang);
+    if(t){
+      document.title=t;
+      var ot=document.querySelector('meta[property="og:title"]');
+      if(ot) ot.setAttribute('content',t);
+    }
+    var d=root.getAttribute('data-desc-'+lang);
+    if(d){
+      var m=document.querySelector('meta[name="description"]'); if(m) m.setAttribute('content',d);
+      var od=document.querySelector('meta[property="og:description"]'); if(od) od.setAttribute('content',d);
+    }
+    var btns=document.querySelectorAll('[data-set-lang]');
+    for(var i=0;i<btns.length;i++){
+      var on=btns[i].getAttribute('data-set-lang')===lang;
+      if(on){ btns[i].classList.add('on'); } else { btns[i].classList.remove('on'); }
+      btns[i].setAttribute('aria-pressed',on?'true':'false');
+    }
+    if(save){ try{ localStorage.setItem(KEY,lang); }catch(e){} }
+    try{
+      var u=new URL(location.href);
+      if(save||u.searchParams.has('lang')){
+        u.searchParams.set('lang',lang);
+        history.replaceState(null,'',u.toString());
+      }
+    }catch(e){}
+  }
+  var btns=document.querySelectorAll('[data-set-lang]');
+  for(var i=0;i<btns.length;i++){
+    btns[i].addEventListener('click',function(){ apply(this.getAttribute('data-set-lang'),true); });
+  }
+  var p=norm(new URLSearchParams(location.search).get('lang'));
+  var cur=norm(root.getAttribute('lang'))||'ko';
+  apply(p||cur,p?true:false);
+})();
+</script>
 
 </body>
 </html>

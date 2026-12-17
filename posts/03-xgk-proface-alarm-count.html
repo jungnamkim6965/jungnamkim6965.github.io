@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="ko" data-title-ko="[LS PLC / Pro-face] 프로페이스 ST6000 알람 198개 실시간 카운트와 GP-Pro EX 주소 표기 함정" data-title-en="[LS PLC / Pro-face] Counting 198 Pro-face ST6000 alarms in real time — and a GP-Pro EX address trap" data-desc-ko="GP-Pro EX에는 블록별 현재 발생 중인 알람 개수를 주는 시스템 변수가 없습니다. XGK PLC에서 DBSUM·BSUM·SUM 5줄 래더로 66개×3블록=198개 알람을 세어 D210~D212로 넘기는 방법과, M00110A를 M01100A로 잘못 치기 쉬운 GP-Pro EX 주소 표기 함정을 정리합니다." data-desc-en="GP-Pro EX has no system variable for the number of alarms currently active per block. How an XGK PLC counts 66 x 3 = 198 alarms in a five-line DBSUM / BSUM / SUM ladder and passes them to D210~D212, plus the GP-Pro EX address trap where M00110A easily becomes M01100A.">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,6 +8,16 @@
 <meta property="og:title" content="프로페이스 ST6000 알람 198개 실시간 카운트와 GP-Pro EX 주소 표기 함정">
 <meta property="og:description" content="GP-Pro EX에 현재 발생 알람 개수 시스템 변수는 없다 — XGK 5줄 래더로 198개를 세고, 자릿수 하나 틀리면 전혀 다른 워드를 감시하게 되는 주소 함정까지.">
 <meta property="og:image" content="../images/03-xgk-proface-alarm.png">
+<script>
+  (function(){try{
+    var k=localStorage.getItem('blog_lang'), p=new URLSearchParams(location.search).get('lang');
+    var l=((p||k||'')+'').toLowerCase();
+    if(l!=='ko'&&l!=='en'){ l=((navigator.language||'ko')+'').toLowerCase().indexOf('en')===0?'en':'ko'; }
+    document.documentElement.lang=l;
+    var t=document.documentElement.getAttribute('data-title-'+l);
+    if(t){ document.title=t; }
+  }catch(e){}})();
+</script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <style>
   :root{
@@ -35,6 +45,24 @@
   .wrap{max-width:var(--max); margin:0 auto; padding:0 22px}
   .wrap.wide{max-width:1080px}
 
+  /* language switch */
+  html[lang="en"] [data-lang="ko"]{display:none !important}
+  html[lang="ko"] [data-lang="en"]{display:none !important}
+  .lang-switch{
+    display:inline-flex; align-items:center; gap:2px; padding:3px;
+    background:#fff; border:1px solid var(--line); border-radius:999px;
+    box-shadow:0 1px 2px rgba(16,24,40,.05);
+  }
+  .lang-switch button{
+    appearance:none; -webkit-appearance:none; border:0; background:transparent; color:var(--ink-mute);
+    font-family:inherit; font-size:12px; font-weight:800; letter-spacing:.03em; line-height:1;
+    padding:5px 9px; border-radius:999px; cursor:pointer;
+    transition:background .18s ease, color .18s ease;
+  }
+  .lang-switch button:hover{color:var(--accent)}
+  .lang-switch button.on{background:var(--accent); color:#fff}
+  .lang-switch button:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+
   header.site{
     position:sticky; top:0; z-index:20;
     background:rgba(246,247,251,.84);
@@ -47,8 +75,10 @@
     width:28px; height:28px; border-radius:9px; display:grid; place-items:center;
     background:linear-gradient(145deg,#2f6bff,#0b3bb3); color:#fff; font-size:13px; font-weight:800;
     box-shadow:0 6px 14px rgba(32,88,224,.28);
+    flex:none;
   }
-  .back{font-size:13.5px; font-weight:700; color:var(--ink-soft); padding:7px 11px; border-radius:9px; transition:background .18s,color .18s}
+  .nav-right{display:flex; align-items:center; gap:10px; flex:none}
+  .back{font-size:13.5px; font-weight:700; color:var(--ink-soft); padding:7px 11px; border-radius:9px; transition:background .18s,color .18s; white-space:nowrap}
   .back:hover{background:#fff; color:var(--accent)}
 
   .article{padding:44px 0 8px}
@@ -159,6 +189,14 @@
     .codeblock .bar{font-size:11.5px}
     table{font-size:13.5px}
     th,td{padding:9px 10px}
+    .nav{height:56px; gap:8px; padding:0 14px}
+    .nav-right{gap:6px}
+    .lang-switch{padding:2px}
+    .lang-switch button{padding:5px 7px; font-size:11px}
+    .back{padding:6px 7px; font-size:12.5px}
+  }
+  @media (max-width:460px){
+    .brand .word{display:none}
   }
 </style>
 </head>
@@ -168,13 +206,21 @@
   <div class="nav">
     <a class="brand" href="../index.html">
       <span class="mark">JN</span>
-      <span>CDU · LS PLC · HMI 자동화 노트</span>
+      <span class="word">CDU · LS PLC · HMI <span data-lang="ko">자동화 노트</span><span data-lang="en">Automation Notes</span></span>
     </a>
-    <a class="back" href="../index.html">← 목록으로</a>
+    <div class="nav-right">
+      <span class="lang-switch" role="group" aria-label="Language / 언어">
+        <button type="button" data-set-lang="ko" aria-pressed="true" lang="ko">KO</button>
+        <button type="button" data-set-lang="en" aria-pressed="false" lang="en">EN</button>
+      </span>
+      <a class="back" href="../index.html"><span data-lang="ko">← 목록으로</span><span data-lang="en">← All posts</span></a>
+    </div>
   </div>
 </header>
 
 <main class="wrap article">
+
+<div data-lang="ko">
   <div class="meta-line">
     <span>LS PLC / Pro-face</span>
     <span class="dot"></span>
@@ -485,14 +531,372 @@
     </div>
 
   </main>
+</div>
+
+<div data-lang="en">
+  <div class="meta-line">
+    <span>LS PLC / Pro-face</span>
+    <span class="dot"></span>
+    <span class="date">Dec 17, 2026</span>
+    <span class="dot"></span>
+    <span class="read-time">7 min read</span>
+  </div>
+
+  <h1 class="title">[LS PLC / Pro-face] Counting 198 Pro-face ST6000 alarms in real time — and a GP-Pro EX address trap</h1>
+
+  <div class="summary">
+    <b>In one line</b> — GP-Pro EX has no system variable that hands you <b>the number of alarms currently active in a block</b>.
+    On the XGK PLC a <b>five-line ladder</b> of <b><code>DBSUM</code> · <code>WAND</code> · <code>BSUM</code> · <code>SUM</code></b> counts <b>66 × 3 = 198</b> alarms into <code>D210</code>~<code>D212</code>,
+    and the panel only reads those three words. Then there is the digit trap waiting when you fill the alarm list — <b><code>M00110A</code> typed as <code>M01100A</code></b>.
+  </div>
+
+  <main>
+
+    <p>
+      One Pro-face <b>PFXST6600WADE</b> carries the alarms split into three blocks:
+      <b>66 per block</b>, <b>198 in total</b>. The requirement was simple:
+      <b>show at the top of the screen how many are up right now</b>, as a number.
+    </p>
+    <p>
+      Inside GP-Pro EX, that simple requirement simply did not work.
+      In the end the counting went to the PLC and the panel reads three result words.
+      The ladder is five lines, but this is a place where <b>one wrong character in an address quietly leaves you watching a different word</b>, so that part is written down here too.
+    </p>
+
+    <figure>
+      <img src="../images/03-xgk-proface-alarm.png" alt="Concept illustration linking a ladder program, 198 alarm lamps and an HMI screen">
+      <figcaption>The panel does not count 198 alarms — the PLC does, and the panel takes the three totals and displays them.</figcaption>
+    </figure>
+
+    <hr>
+
+    <h2>1. The problem — alarms appear, but not “how many”</h2>
+
+    <h3>There is an accumulated count per block, but no current count</h3>
+    <p>
+      GP-Pro EX alarm settings include <b>Use Group Function</b>, which groups alarms per block and manages an <b>accumulated occurrence count</b>.
+      But that is accumulated, exactly as the name says: the number stays after the alarm is gone.
+    </p>
+    <p>
+      What we needed was <b>how many alarm bits are ON at this moment</b>.
+      One comes in, +1; it clears, −1. One number at the top of the screen that shows <b>the size of the whole situation</b>, without scrolling the alarm list.
+    </p>
+    <p>
+      I went through the system variable list, and nothing gives <b>“the number of alarms currently active”</b>.
+      Alarm lamps and lists tell you whether each alarm is up; <b>they do not count them into a single number for you</b>.
+    </p>
+
+    <div class="note">
+      <b>To put it plainly</b> — this is not something GP-Pro EX fails at, it is <b>not something it does</b>.
+      The panel displays and manages alarms; <b>counting belongs to the side that holds the bits (the PLC)</b>.
+      The alarm bits already live in the PLC's M area, and the panel only watches them.
+    </div>
+
+    <h3>So the alarm bits were laid out like this</h3>
+    <p>
+      Three blocks × 66, each block <b>66 consecutive bits</b> in the M area.
+    </p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Block</th><th>Alarm bits</th><th>As words</th><th>Result</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Block 1</td><td><code>M1100</code> ~ <code>M1141</code></td><td><code>M0110</code> ~ <code>M0114</code> (5 words)</td><td>→ <code>D210</code></td></tr>
+          <tr><td>Block 2</td><td><code>M2100</code> ~ <code>M2141</code></td><td><code>M0210</code> ~ <code>M0214</code> (5 words)</td><td>→ <code>D211</code></td></tr>
+          <tr><td>Block 3</td><td><code>M3100</code> ~ <code>M3141</code></td><td><code>M0310</code> ~ <code>M0314</code> (5 words)</td><td>→ <code>D212</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p>
+      <b>66 bits = 4 words (64 bits) + 2 bits</b>, so one block lands on exactly <b>five words</b>.
+      Fill hex <code>0~F</code> from <code>M1100</code> and run through <code>M01100</code>~<code>M01141</code> and the 66 fit precisely.
+    </p>
+    <p class="muted">
+      (For readability this post writes four digits such as <code>M1100</code>, but an XGK bit address is <b>four word digits + one bit digit</b>: <code>M01100</code>~<code>M01141</code>.
+      In the GP-Pro EX alarm list one more <code>0</code> goes in front, giving <code>M001100</code>. That digit is the trap in section 4.)
+    </p>
+
+    <h2>2. Design — hand only the counting to the PLC</h2>
+    <p>
+      The PLC only has to count <b>the bits that are on right now</b>. XGK has instructions for exactly this, and combined one block comes down to <b>five lines</b>.
+    </p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Instruction</th><th>How it is used</th><th>What it does</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>DBSUM</code></td><td><code>DBSUM M0110 D000200</code></td><td>counts the <b>ON bits within 32 bits (2 words)</b></td></tr>
+          <tr><td><code>WAND</code></td><td><code>WAND M0114 h0003 D000202</code></td><td>keeps <b>only the 2 bits actually used</b> in the last word</td></tr>
+          <tr><td><code>BSUM</code></td><td><code>BSUM D000202 D000202</code></td><td>counts the <b>ON bits inside the remaining byte</b> (0~2)</td></tr>
+          <tr><td><code>SUM</code></td><td><code>SUM D000200 D000210 3</code></td><td><b>adds the 3 words</b> of the temp buffer into the final counter</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p>
+      <b>Why not just count the last 2 bits with <code>DBSUM</code>?</b> Because then it also counts <b>the unused bits after <code>M1142</code></b>.
+      This M area is used elsewhere, so left as it is you get a <b>count that climbs with no alarm present</b>.
+      That is why only the last word is <b>masked with <code>h0003</code></b>, keeping the two bits below.
+    </p>
+
+    <h2>3. Fix 1 — count 198 in five lines of ladder</h2>
+    <p>
+      Under the always-ON contact <code>F00099</code>, five lines do the work. This is block 1.
+    </p>
+
+    <div class="codeblock">
+      <div class="bar">
+        <span>XG5000 ladder · block 1 (M1100~M1141 → D210)</span>
+        <span class="dots"><i></i><i></i><i></i></span>
+      </div>
+<pre><code>       F00099
+        |
+        +--[ DBSUM  M0110   D000200 ]--------  M1100~M111F  (32 bits) ON count  -> D200
+        |
+        +--[ DBSUM  M0112   D000201 ]--------  M1120~M113F  (32 bits) ON count  -> D201
+        |
+        +--[ WAND   M0114   h0003   D000202 ]-  last word: keep only the lower 2 bits
+        |
+        +--[ BSUM   D000202 D000202 ]--------  ON count of those 2 bits (0~2)      -> D202
+        |
+        +--[ SUM    D000200 D000210  3 ]-----  D200 + D201 + D202  ->  D210</code></pre>
+    </div>
+
+    <ul>
+      <li><b>Line 1</b> : 32 bits from <code>M0110</code> → <code>D200</code> (<code>M1100</code>~<code>M111F</code>, 0~32)</li>
+      <li><b>Line 2</b> : 32 bits from <code>M0112</code> → <code>D201</code> (<code>M1120</code>~<code>M113F</code>, 0~32)</li>
+      <li><b>Line 3</b> : <code>M0114</code> uses only 2 bits, so mask with <code>h0003</code> → <code>D202</code></li>
+      <li><b>Line 4</b> : ON count of the masked <code>D202</code> → <code>D202</code> (0~2)</li>
+      <li><b>Line 5</b> : <code>D200</code> · <code>D201</code> · <code>D202</code> summed → <code>D210</code> (0~66)</li>
+    </ul>
+
+    <p>
+      Blocks 2 and 3 get the <b>same five lines with the addresses changed</b>.
+      The <b>temp buffer <code>D200</code>~<code>D202</code> is reused</b>, and each block keeps <b>exactly one final counter word</b>.
+    </p>
+
+    <div class="codeblock">
+      <div class="bar">
+        <span>Blocks 2 and 3 (temp buffer D200~D202 reused)</span>
+        <span class="dots"><i></i><i></i><i></i></span>
+      </div>
+<pre><code>[Block 2]  F00099
+   +--[ DBSUM  M0210   D000200 ]
+   +--[ DBSUM  M0212   D000201 ]
+   +--[ WAND   M0214   h0003   D000202 ]
+   +--[ BSUM   D000202 D000202 ]
+   +--[ SUM    D000200 D000211  3 ]        ->  D211  (M2100~M2141)
+
+[Block 3]  F00099
+   +--[ DBSUM  M0310   D000200 ]
+   +--[ DBSUM  M0312   D000201 ]
+   +--[ WAND   M0314   h0003   D000202 ]
+   +--[ BSUM   D000202 D000202 ]
+   +--[ SUM    D000200 D000212  3 ]        ->  D212  (M3100~M3141)</code></pre>
+    </div>
+
+    <p>
+      The result is <b><code>D210</code> (block 1) · <code>D211</code> (block 2) · <code>D212</code> (block 3)</b>, each a value from <b>0 to 66</b>.
+      Put those three words on the screen as numeric displays; if you want the overall figure, add <code>D210+D211+D212</code> with the panel's calculator to show <b>how many of the 198 are up right now</b>.
+      (To build the total in the PLC as well, add one line: <code>SUM D000210 D000213 3</code>.)
+    </p>
+
+    <div class="note">
+      <b>Caution — a leftover test mask</b><br>
+      If a line like <code>WAND M0110 h03FF</code> is left behind, the <b><code>A</code>~<code>F</code> bits are cut from the first word</b>.
+      Then <b>alarms on bits 10~15, such as <code>M110B</code>, never enter the count however often they appear.</b>
+      With 66 per block this shows up as “the number is occasionally one short”, which is hard to trace back.
+      The mask goes on <b>the last word only</b>, and <b>matched to the bits that remain</b> (<code>h0003</code>).
+    </div>
+
+    <p>
+      The <b>temp buffer can be overwritten every scan, but the final counters (<code>D210</code>~<code>D212</code>) must never share its space.</b>
+      Put block 1's result in <code>D200</code> and block 2 wipes it. The more blocks you add, the more often this overlap bites.
+    </p>
+
+    <h2>4. Fix 2 — the GP-Pro EX address trap (<code>M00110A</code> vs <code>M01100A</code>)</h2>
+    <p>
+      The counting ladder goes in quickly. What ate the time was <b>filling the alarm list</b>.
+      Enter 198 lines by hand and a digit shifts sooner or later, and <b>GP-Pro EX does not flag it as an error.</b>
+    </p>
+
+    <figure class="breakout">
+      <a href="../images/03-gpproex-alarm-list.jpg" target="_blank" rel="noopener">
+        <img src="../images/03-gpproex-alarm-list.jpg" alt="GP-Pro EX alarm list with the bit address column filled in order from [PLC1]M001100 to [PLC1]M00111A">
+      </a>
+      <figcaption>The <b>Bit Address</b> column of a GP-Pro EX alarm list: <code>[PLC1]M001100</code> → <code>M001109</code> → <code>M00110A</code>~<code>M00110F</code> → <code>M001110</code>, so <b>four word digits + one bit digit</b> is right there to see. <span class="muted">(click to open full size)</span></figcaption>
+    </figure>
+
+    <h3>The format the driver reads</h3>
+    <p>
+      In the LS XGT/XGK driver of GP-Pro EX, a <b>bit device</b> is read as <b>four word digits + one bit digit (hex <code>0</code>~<code>F</code>)</b>.
+      The manual lists the range as <code>M00000</code>~<code>M2047F</code>, which is easy to remember as <b>“five digits”</b> — and that is where the trap starts.
+    </p>
+    <p>
+      What actually goes into the alarm list is <b>six characters</b>: <code>M</code>, then <b>one more <code>0</code></b>, then four word digits and one bit digit — <code>M001100</code>.
+    </p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>What is entered</th><th>How it is read</th><th>Result</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>[PLC1]M001100</code></td><td>word <code>0110</code> · bit <code>0</code></td><td class="ok">M1100 alarm (the intended bit)</td></tr>
+          <tr><td><code>[PLC1]M001109</code></td><td>word <code>0110</code> · bit <code>9</code></td><td class="ok">M1109 alarm</td></tr>
+          <tr><td><code>[PLC1]M00110A</code></td><td>word <code>0110</code> · bit <code>A</code></td><td class="ok">M110A alarm (bit 10)</td></tr>
+          <tr><td><code>[PLC1]M001110</code></td><td>word <code>0111</code> · bit <code>0</code></td><td class="ok">first alarm of the next word</td></tr>
+          <tr><td><code>[PLC1]M01100A</code></td><td>word <code>1100</code> · bit <code>A</code></td><td class="ng">a completely different word (the M1100-range words)</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p>
+      <b>Drop one <code>0</code> from <code>M00110A</code> and it becomes <code>M01100A</code>.</b>
+      One character, and the word number jumps from <code>0110</code> to <code>1100</code> — so the panel <b>watches a bit of some other word instead of the alarm</b>.
+    </p>
+    <p>
+      What makes it nasty is that <b>the entry itself is never rejected</b>. The address is syntactically valid, so it saves and looks right on screen.
+      Only <b>the alarm never appears, or the wrong one does, because a different bit is being watched.</b>
+      If that alarm never occurs on this site, <b>nobody notices for weeks.</b>
+    </p>
+
+    <div class="codeblock">
+      <div class="bar">
+        <span>Block 1 · the correct order (by hex index)</span>
+        <span class="dots"><i></i><i></i><i></i></span>
+      </div>
+<pre><code>word 0110 :  M001100  M001101  M001102  M001103
+             M001104  M001105  M001106  M001107
+             M001108  M001109  M00110A  M00110B
+             M00110C  M00110D  M00110E  M00110F     <- 16
+
+word 0111 :  M001110  M001111  M001112  M001113
+             ...
+
+word 0114 :  M001140  M001141                        <- ends here (66 in total)</code></pre>
+    </div>
+
+    <h3>The errors that come up more often in blocks 2 and 3</h3>
+    <ul>
+      <li><b><code>M02110A</code></b> — one <code>0</code> too many in block 2. The word shifts to <code>2110</code>.</li>
+      <li><b><code>M002120</code></b> — <b>a whole word skipped</b>. This is the slot that should follow <code>M002110</code>.</li>
+      <li><b>a typo in the Excel alarm table itself</b> — in the source sheet you sometimes find <code>M1119</code> followed by <code>M112A</code>.
+        Paste that into GP-Pro EX and one slot stays empty while <b>everything after it shifts by one.</b></li>
+    </ul>
+
+    <div class="note">
+      <b>So do it this way</b> — do not fill the alarm list by hand; <b>generate it in hex from Excel</b>.
+      Compute <code>word = start + INT(index/16)</code> and <code>bit = index MOD 16</code>, <b>convert 0~F to characters</b>, then <b>walk all 198 lines once in hex order</b> at the end.
+      Just checking that “after <code>F</code> the bit goes back to <code>0</code> and the word steps up by one” catches most of them.
+    </div>
+
+    <h2>5. Verify — switch bits one at a time and read the number</h2>
+    <ol>
+      <li>Show <b><code>D210</code>~<code>D212</code></b> in the XG5000 monitor.</li>
+      <li>Force <code>M1100</code> ON → check that <code>D210</code> becomes <b>1</b></li>
+      <li>Force the boundary bits <code>M1109</code> · <code>M110A</code> (bits <code>9</code> · <code>A</code>) and check that it becomes <b>3</b></li>
+      <li>Force <code>M1140</code> · <code>M1141</code> (the last 2 bits) and check <b>5</b> — this is where the mask is judged</li>
+      <li>Force <code>M1142</code> and above (unused bits) and check that <b>the number does not move</b></li>
+      <li>Do blocks 2 and 3 the same way, and finally turn <b>all 198 ON</b> and check that <code>D210</code> · <code>D211</code> · <code>D212</code> each read <b>66</b></li>
+    </ol>
+    <p>
+      The last item matters most. <b>If 66 does not come out</b>, it is usually one of three things:
+      the mask sitting on the first word (<code>03FF</code>), the last word address off by one, or the temp buffer overlapping between blocks.
+    </p>
+
+    <h2>6. The order to follow next time</h2>
+    <ol>
+      <li>Accept first that <b>the panel has no system variable for the active alarm count</b>, and head <b>to the PLC to count</b></li>
+      <li>Read the alarm block as <b>multiples of 16 plus a remainder</b>, and lay it out as <b>four word digits + the last 2 bits</b></li>
+      <li>Count each block in <b>five lines</b>: <code>DBSUM</code> ×2 + <code>WAND</code> (last word) + <code>BSUM</code> + <code>SUM</code></li>
+      <li>One <b>final counter word per block</b>, and <b>never overlapping</b> the temp buffer</li>
+      <li>In the GP-Pro EX alarm list the address is <b>six characters like <code>M001100</code></b> — check that one <code>0</code> was not dropped into <code>M01100A</code></li>
+      <li>Finally verify with <b>all 198 ON → 66/66/66</b></li>
+    </ol>
+    <p>
+      The more alarms there are, the more <b>“how many are up” stops being something a person counts and becomes something the PLC counts</b>.
+      I hope nobody spends half a day in the panel settings on a job that five lines of ladder settle.
+    </p>
+
+    <div class="tags">
+      <span class="tag">#LSPLC</span>
+      <span class="tag">#XGK</span>
+      <span class="tag">#Pro-face</span>
+      <span class="tag">#GPProEX</span>
+      <span class="tag">#ST6000</span>
+      <span class="tag">#AlarmCount</span>
+      <span class="tag">#DBSUM</span>
+      <span class="tag">#BSUM</span>
+      <span class="tag">#BitAddress</span>
+      <span class="tag">#HMI</span>
+    </div>
+
+    <div class="pager">
+      <a href="02-xgk-modbus-m0100-bit-address.html">← Post 2 · The M1000 bit-address trap</a>
+      <a href="../index.html">All posts →</a>
+    </div>
+
+  </main>
+</div>
+
 </main>
 
 <footer class="site">
   <div class="wrap foot">
-    <span>© 2026 CDU · LS PLC · HMI 자동화 노트</span>
-    <a href="../index.html">홈으로</a>
+    <span>© 2026 CDU · LS PLC · HMI <span data-lang="ko">자동화 노트</span><span data-lang="en">Automation Notes</span></span>
+    <a href="../index.html"><span data-lang="ko">홈으로</span><span data-lang="en">Home</span></a>
   </div>
 </footer>
+
+<script>
+(function(){
+  var KEY='blog_lang';
+  var root=document.documentElement;
+  function norm(v){ v=(''+(v||'')).toLowerCase(); return (v==='ko'||v==='en')?v:null; }
+  function apply(lang,save){
+    if(lang!=='ko'&&lang!=='en') lang='ko';
+    root.setAttribute('lang',lang);
+    var t=root.getAttribute('data-title-'+lang);
+    if(t){
+      document.title=t;
+      var ot=document.querySelector('meta[property="og:title"]');
+      if(ot) ot.setAttribute('content',t);
+    }
+    var d=root.getAttribute('data-desc-'+lang);
+    if(d){
+      var m=document.querySelector('meta[name="description"]'); if(m) m.setAttribute('content',d);
+      var od=document.querySelector('meta[property="og:description"]'); if(od) od.setAttribute('content',d);
+    }
+    var btns=document.querySelectorAll('[data-set-lang]');
+    for(var i=0;i<btns.length;i++){
+      var on=btns[i].getAttribute('data-set-lang')===lang;
+      if(on){ btns[i].classList.add('on'); } else { btns[i].classList.remove('on'); }
+      btns[i].setAttribute('aria-pressed',on?'true':'false');
+    }
+    if(save){ try{ localStorage.setItem(KEY,lang); }catch(e){} }
+    try{
+      var u=new URL(location.href);
+      if(save||u.searchParams.has('lang')){
+        u.searchParams.set('lang',lang);
+        history.replaceState(null,'',u.toString());
+      }
+    }catch(e){}
+  }
+  var btns=document.querySelectorAll('[data-set-lang]');
+  for(var i=0;i<btns.length;i++){
+    btns[i].addEventListener('click',function(){ apply(this.getAttribute('data-set-lang'),true); });
+  }
+  var p=norm(new URLSearchParams(location.search).get('lang'));
+  var cur=norm(root.getAttribute('lang'))||'ko';
+  apply(p||cur,p?true:false);
+})();
+</script>
 
 </body>
 </html>
