@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>[LS PLC / Pro-face] 프로페이스 ST6000 알람 198개 실시간 카운트와 GP-Pro EX 주소 표기 함정</title>
+<meta name="description" content="GP-Pro EX에는 블록별 현재 발생 중인 알람 개수를 주는 시스템 변수가 없습니다. XGK PLC에서 DBSUM·BSUM·SUM 5줄 래더로 66개×3블록=198개 알람을 세어 D210~D212로 넘기는 방법과, M00110A를 M01100A로 잘못 치기 쉬운 GP-Pro EX 주소 표기 함정을 정리합니다.">
+<meta property="og:title" content="프로페이스 ST6000 알람 198개 실시간 카운트와 GP-Pro EX 주소 표기 함정">
+<meta property="og:description" content="GP-Pro EX에 현재 발생 알람 개수 시스템 변수는 없다 — XGK 5줄 래더로 198개를 세고, 자릿수 하나 틀리면 전혀 다른 워드를 감시하게 되는 주소 함정까지.">
+<meta property="og:image" content="../images/03-xgk-proface-alarm.png">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+  :root{
+    --bg:#f6f7fb;
+    --surface:#ffffff;
+    --ink:#111726;
+    --ink-soft:#4d5768;
+    --ink-mute:#7b8598;
+    --line:#e4e8f0;
+    --accent:#2058e0;
+    --accent-soft:#eaf0ff;
+    --dark:#0b1220;
+    --radius:18px;
+    --max:760px;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%; scroll-behavior:smooth}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,"Segoe UI",Roboto,"Malgun Gothic","Apple SD Gothic Neo",sans-serif;
+    line-height:1.78; letter-spacing:-0.01em;
+    -webkit-font-smoothing:antialiased;
+  }
+  a{color:inherit; text-decoration:none}
+  .wrap{max-width:var(--max); margin:0 auto; padding:0 22px}
+  .wrap.wide{max-width:1080px}
+
+  header.site{
+    position:sticky; top:0; z-index:20;
+    background:rgba(246,247,251,.84);
+    backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+    border-bottom:1px solid rgba(228,232,240,.9);
+  }
+  .nav{display:flex; align-items:center; justify-content:space-between; height:60px; gap:16px; max-width:1080px; margin:0 auto; padding:0 22px}
+  .brand{display:flex; align-items:center; gap:10px; font-weight:800; letter-spacing:-0.02em; font-size:15px}
+  .brand .mark{
+    width:28px; height:28px; border-radius:9px; display:grid; place-items:center;
+    background:linear-gradient(145deg,#2f6bff,#0b3bb3); color:#fff; font-size:13px; font-weight:800;
+    box-shadow:0 6px 14px rgba(32,88,224,.28);
+  }
+  .back{font-size:13.5px; font-weight:700; color:var(--ink-soft); padding:7px 11px; border-radius:9px; transition:background .18s,color .18s}
+  .back:hover{background:#fff; color:var(--accent)}
+
+  .article{padding:44px 0 8px}
+  .meta-line{display:flex; flex-wrap:wrap; align-items:center; gap:10px; font-size:12.5px; font-weight:700; color:var(--accent); margin-bottom:16px}
+  .meta-line .dot{width:4px; height:4px; border-radius:50%; background:#c2cde3}
+  .meta-line .date,.meta-line .read-time{color:var(--ink-mute); font-weight:600}
+  h1.title{
+    margin:0 0 22px; font-size:clamp(24px,4.4vw,37px); line-height:1.34;
+    letter-spacing:-0.035em; font-weight:800;
+  }
+  .summary{
+    background:var(--accent-soft); border:1px solid #d8e4ff; border-radius:14px;
+    padding:16px 18px; font-size:14.5px; color:#1c2a46; margin:0 0 30px;
+  }
+  .summary b{color:#14379a}
+
+  article main p{margin:0 0 18px; font-size:16px; color:#26303f}
+  article main b, article main strong{font-weight:700; color:#0d1424}
+  main code{
+    font-family:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;
+    font-size:.88em; background:#eef2f9; border:1px solid #e0e7f3;
+    padding:1px 6px; border-radius:6px; color:#123a91; white-space:nowrap;
+  }
+  main h2{
+    margin:44px 0 16px; font-size:20px; line-height:1.45; letter-spacing:-0.03em; font-weight:800;
+    padding-top:8px;
+  }
+  main h2::before{
+    content:""; display:block; width:34px; height:3px; border-radius:3px;
+    background:linear-gradient(90deg,#2f6bff,#8fb2ff); margin-bottom:12px;
+  }
+  main h3{margin:28px 0 12px; font-size:17px; letter-spacing:-0.02em}
+  hr{border:0; border-top:1px solid var(--line); margin:34px 0}
+  ul,ol{margin:0 0 20px; padding-left:22px; color:#26303f; font-size:15.5px}
+  li{margin:7px 0}
+  li > b{color:#0d1424}
+
+  figure{margin:26px 0; border-radius:16px; overflow:hidden; border:1px solid var(--line); background:#fff}
+  figure img{display:block; width:100%; height:auto}
+  figure.narrow{background:transparent; border:0; overflow:visible; text-align:center}
+  figure.narrow img{width:auto; max-width:100%; margin:0 auto; border:1px solid var(--line); border-radius:12px; box-shadow:0 14px 32px -26px rgba(16,24,40,.65)}
+  figure.narrow figcaption{border-top:0; background:transparent; padding:10px 2px 0}
+  figcaption{padding:11px 15px; font-size:12.5px; color:var(--ink-mute); border-top:1px solid var(--line); background:#fbfcfe}
+  /* 본문 폭을 넘어서는 스크린샷: 원본 해상도에 가깝게 크게 */
+  figure.breakout{width:min(1040px,92vw); margin-left:50%; transform:translateX(-50%)}
+  figure.breakout img{cursor:zoom-in}
+  figure.breakout figcaption{font-size:12.5px}
+  @media (max-width:1100px){ figure.breakout{width:92vw} }
+
+  .table-wrap{margin:22px 0; overflow-x:auto; border:1px solid var(--line); border-radius:14px; background:#fff}
+  table{width:100%; border-collapse:collapse; font-size:14.5px}
+  th,td{padding:11px 13px; text-align:left; border-bottom:1px solid var(--line); vertical-align:top}
+  th{background:#f7f9fd; font-size:12.5px; font-weight:800; color:#2a3550; white-space:nowrap}
+  tbody tr:last-child td{border-bottom:0}
+  td code{white-space:nowrap}
+  td.ok{color:#12603a; font-weight:700}
+  td.ng{color:#a12a2a; font-weight:700}
+  .muted{color:var(--ink-mute)}
+
+  .codeblock{
+    margin:22px 0; border-radius:14px; overflow:hidden; border:1px solid #1b2436;
+    background:#0d1422; box-shadow:0 18px 40px -28px rgba(8,15,35,.9);
+  }
+  .codeblock .bar{
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+    padding:9px 14px; background:#121a2b; border-bottom:1px solid #1e2941;
+    font-size:12px; font-weight:700; color:#9fb0cf; letter-spacing:0;
+  }
+  .codeblock .bar .dots{display:flex; gap:5px}
+  .codeblock .bar .dots i{width:9px; height:9px; border-radius:50%; background:#33415c; display:block}
+  .codeblock pre{
+    margin:0; padding:16px 16px 18px; overflow-x:auto;
+    font-family:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;
+    font-size:13px; line-height:1.75; color:#dce6f7; tab-size:2;
+  }
+  .codeblock pre::-webkit-scrollbar{height:9px}
+  .codeblock pre::-webkit-scrollbar-thumb{background:#2b3852; border-radius:8px}
+  main .codeblock code, .codeblock code{background:none; border:0; padding:0; color:inherit; white-space:pre; font-size:inherit}
+
+  .note{
+    margin:20px 0; padding:14px 16px; border-radius:12px; font-size:14.5px;
+    background:#fff8ea; border:1px solid #f3e2bd; color:#5a4a22;
+  }
+  .note b{color:#7a5a10}
+
+  .tags{display:flex; flex-wrap:wrap; gap:6px; margin:34px 0 0}
+  .tag{font-size:12.5px; font-weight:700; color:#1b46b4; background:var(--accent-soft); border:1px solid #d8e4ff; border-radius:8px; padding:5px 10px}
+
+  .pager{display:flex; justify-content:space-between; gap:12px; margin:40px 0 0; padding-top:22px; border-top:1px solid var(--line)}
+  .pager a{
+    display:inline-flex; align-items:center; gap:8px; font-size:14px; font-weight:700; color:var(--accent);
+    background:#fff; border:1px solid var(--line); border-radius:11px; padding:10px 14px; transition:border-color .18s,transform .18s;
+  }
+  .pager a:hover{border-color:#c7d5ef; transform:translateY(-1px)}
+
+  footer.site{margin-top:52px; padding:26px 0 46px; border-top:1px solid var(--line)}
+  .foot{display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; color:var(--ink-mute); font-size:13px}
+  .foot a{color:var(--ink-soft); font-weight:600}
+  .foot a:hover{color:var(--accent)}
+
+  @media (max-width:640px){
+    body{line-height:1.75}
+    .article{padding:28px 0 4px}
+    article main p{font-size:15.5px}
+    main h2{font-size:18px; margin-top:36px}
+    ul,ol{font-size:15px; padding-left:20px}
+    .codeblock pre{font-size:12px; padding:14px 12px}
+    .codeblock .bar{font-size:11.5px}
+    table{font-size:13.5px}
+    th,td{padding:9px 10px}
+  }
+</style>
+</head>
+<body>
+
+<header class="site">
+  <div class="nav">
+    <a class="brand" href="../index.html">
+      <span class="mark">JN</span>
+      <span>CDU · LS PLC · HMI 자동화 노트</span>
+    </a>
+    <a class="back" href="../index.html">← 목록으로</a>
+  </div>
+</header>
+
+<main class="wrap article">
+  <div class="meta-line">
+    <span>LS PLC / Pro-face</span>
+    <span class="dot"></span>
+    <span class="date">2026. 12. 17</span>
+    <span class="dot"></span>
+    <span class="read-time">약 7분</span>
+  </div>
+
+  <h1 class="title">[LS PLC / Pro-face] 프로페이스 ST6000 알람 198개 실시간 카운트와 GP-Pro EX 주소 표기 함정</h1>
+
+  <div class="summary">
+    <b>한 줄 요약</b> — GP-Pro EX에는 <b>블록별 현재 발생 중인 알람 개수</b>를 바로 주는 시스템 변수가 없습니다.
+    XGK PLC에서 <b><code>DBSUM</code> · <code>WAND</code> · <code>BSUM</code> · <code>SUM</code> 5줄 래더</b>로 <b>66 × 3 = 198개</b> 알람을 세어 <code>D210</code>~<code>D212</code>로 넘기고,
+    터치는 그 3워드만 읽게 했습니다. 그리고 알람 리스트를 채울 때 <b><code>M00110A</code>를 <code>M01100A</code>로</b> 잘못 치기 쉬운 자릿수 함정까지.
+  </div>
+
+  <main>
+
+    <p>
+      프로페이스 <b>PFXST6600WADE</b> 한 대에 알람을 3블록으로 나눠 올렸습니다.
+      블록마다 <b>66개</b>, 합쳐서 <b>198개</b>입니다. 요구사항은 단순했습니다.
+      <b>화면 상단에 “지금 몇 개가 떠 있는지”를 숫자로 보여 주는 것</b>.
+    </p>
+    <p>
+      그런데 이 단순한 요구가 GP-Pro EX 안에서는 그냥 되지 않았습니다.
+      결국 세는 일은 PLC에 맡기고, 터치는 결과 워드 3개만 읽는 구조로 정리했습니다.
+      래더는 5줄이면 끝나지만, <b>주소를 한 글자 잘못 적으면 조용히 다른 워드를 보고 있게 되는</b> 곳이라 그 부분을 같이 적어 둡니다.
+    </p>
+
+    <figure>
+      <img src="../images/03-xgk-proface-alarm.png" alt="래더 로직과 198개의 알람 램프, HMI 화면이 연결된 개념 일러스트">
+      <figcaption>알람 198개는 터치가 아니라 PLC가 세고, 터치는 세어진 숫자 3개만 받아 표시합니다.</figcaption>
+    </figure>
+
+    <hr>
+
+    <h2>1. 문제 상황 — 알람은 뜨는데 “몇 개”는 안 나온다</h2>
+
+    <h3>블록별 누적 횟수는 있어도, 현재 발생 개수는 없다</h3>
+    <p>
+      GP-Pro EX 알람 설정에는 <b>그룹 기능 사용</b>이 있습니다. 블록별로 묶어서 <b>누적 발생 횟수</b>를 다루는 기능이죠.
+      그런데 이건 이름 그대로 <b>누적</b>입니다. 알람이 지나간 뒤에도 숫자가 남습니다.
+    </p>
+    <p>
+      우리가 필요한 건 <b>지금 이 순간 비트가 ON 되어 있는 알람의 개수</b>입니다.
+      알람이 하나 들어오면 +1, 해제되면 −1. 알람 리스트를 스크롤하지 않고도 상단에서 <b>전체 상황의 크기</b>를 바로 보려는 것이었습니다.
+    </p>
+    <p>
+      시스템 변수 목록을 뒤져 봤지만, <b>“현재 발생 중인 알람 개수”</b>를 그대로 주는 변수는 없었습니다.
+      알람 램프나 리스트는 “각 알람이 떴는지”는 알려 주지만, <b>그것들을 세어서 하나의 숫자로 만들어 주지는 않습니다.</b>
+    </p>
+
+    <div class="note">
+      <b>정리</b> — GP-Pro EX가 못 하는 일이 아니라, <b>하는 일이 아닌 것</b>입니다.
+      알람 표시와 관리는 터치가 하고, <b>세는 일은 비트를 가진 쪽(PLC)</b>에서 하는 게 맞습니다.
+      알람 비트는 이미 PLC의 M 영역에 있고, 터치는 그 비트를 감시하고 있을 뿐입니다.
+    </div>
+
+    <h3>그래서 알람 비트를 이렇게 잡았다</h3>
+    <p>
+      3블록 × 66개, 블록마다 M 영역에서 <b>66비트씩 연속</b>으로 잡았습니다.
+    </p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>블록</th><th>알람 비트</th><th>워드로 보면</th><th>결과</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>블록 1</td><td><code>M1100</code> ~ <code>M1141</code></td><td><code>M0110</code> ~ <code>M0114</code> (5워드)</td><td>→ <code>D210</code></td></tr>
+          <tr><td>블록 2</td><td><code>M2100</code> ~ <code>M2141</code></td><td><code>M0210</code> ~ <code>M0214</code> (5워드)</td><td>→ <code>D211</code></td></tr>
+          <tr><td>블록 3</td><td><code>M3100</code> ~ <code>M3141</code></td><td><code>M0310</code> ~ <code>M0314</code> (5워드)</td><td>→ <code>D212</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p>
+      <b>66비트 = 4워드(64비트) + 2비트</b>입니다. 그래서 블록 하나가 딱 <b>5워드</b>로 떨어집니다.
+      <code>M1100</code>부터 16진수로 <code>0~F</code>를 꽉 채워 <code>M01100</code>~<code>M01141</code>까지 가면 66개가 정확히 맞습니다.
+    </p>
+    <p class="muted">
+      (블로그에서는 읽기 쉽게 <code>M1100</code>처럼 네 자리로 적었지만, XGK 비트 주소는 <b>워드 4자리 + 비트 1자리</b>로 <code>M01100</code>~<code>M01141</code>입니다.
+      GP-Pro EX 알람 리스트에는 앞에 <code>0</code>이 하나 더 붙어 <code>M001100</code>꼴로 들어갑니다. 이 자릿수가 3번 항목의 함정입니다.)
+    </p>
+
+    <h2>2. 설계 — 세는 일만 PLC로 넘긴다</h2>
+    <p>
+      PLC에서는 <b>지금 켜져 있는 비트 수</b>만 세면 됩니다. XGK에는 이 용도로 쓸 수 있는 명령이 있고, 조합하면 블록 하나가 <b>5줄</b>로 끝납니다.
+    </p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>명령</th><th>쓰는 자리</th><th>역할</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>DBSUM</code></td><td><code>DBSUM M0110 D000200</code></td><td>32비트(2워드) 안에서 <b>ON 된 비트 수</b>를 센다</td></tr>
+          <tr><td><code>WAND</code></td><td><code>WAND M0114 h0003 D000202</code></td><td>마지막 워드에서 <b>실제로 쓰는 2비트만 남긴다</b></td></tr>
+          <tr><td><code>BSUM</code></td><td><code>BSUM D000202 D000202</code></td><td>남긴 바이트 안에서 <b>ON 된 비트 수</b>를 센다 (0~2)</td></tr>
+          <tr><td><code>SUM</code></td><td><code>SUM D000200 D000210 3</code></td><td>임시 버퍼 <b>3워드를 합쳐</b> 최종 카운터로 넘긴다</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p>
+      <b>마지막 2비트를 그냥 <code>DBSUM</code>으로 세면 안 되나?</b> 싶지만, 그러면 <code>M1142</code> 이후의 <b>쓰지 않는 비트까지</b> 세어 버립니다.
+      이 M 영역은 다른 데서도 쓰이고 있어서, 그대로 두면 <b>알람이 없는데도 카운트가 올라가는</b> 상황이 생깁니다.
+      그래서 마지막 워드만 <b><code>h0003</code>으로 마스킹</b>해서 아래 2비트만 남깁니다.
+    </p>
+
+    <h2>3. 해결 1 — 5줄 래더로 198개 세기</h2>
+    <p>
+      상시 ON 접점 <code>F00099</code> 아래에 5줄을 매답니다. 블록 1 기준입니다.
+    </p>
+
+    <div class="codeblock">
+      <div class="bar">
+        <span>XG5000 래더 · 블록 1 (M1100~M1141 → D210)</span>
+        <span class="dots"><i></i><i></i><i></i></span>
+      </div>
+<pre><code>       F00099
+        |
+        +--[ DBSUM  M0110   D000200 ]--------  M1100~M111F  (32비트) ON 수  -> D200
+        |
+        +--[ DBSUM  M0112   D000201 ]--------  M1120~M113F  (32비트) ON 수  -> D201
+        |
+        +--[ WAND   M0114   h0003   D000202 ]-  마지막 워드는 아래 2비트만 남김
+        |
+        +--[ BSUM   D000202 D000202 ]--------  남은 2비트 중 ON 수 (0~2)       -> D202
+        |
+        +--[ SUM    D000200 D000210  3 ]-----  D200 + D201 + D202  ->  D210</code></pre>
+    </div>
+
+    <ul>
+      <li><b>1줄</b> : <code>M0110</code>부터 32비트 → <code>D200</code> (<code>M1100</code>~<code>M111F</code>, 0~32)</li>
+      <li><b>2줄</b> : <code>M0112</code>부터 32비트 → <code>D201</code> (<code>M1120</code>~<code>M113F</code>, 0~32)</li>
+      <li><b>3줄</b> : <code>M0114</code>는 2비트만 쓰므로 <code>h0003</code>으로 마스킹 → <code>D202</code></li>
+      <li><b>4줄</b> : 마스킹된 <code>D202</code>의 ON 수 → <code>D202</code> (0~2)</li>
+      <li><b>5줄</b> : <code>D200</code>·<code>D201</code>·<code>D202</code> 3워드 합 → <code>D210</code> (0~66)</li>
+    </ul>
+
+    <p>
+      블록 2와 3도 <b>주소만 바꿔서</b> 같은 5줄을 붙입니다.
+      이때 <b>임시 버퍼 <code>D200</code>~<code>D202</code>는 재사용</b>하고, 각 블록이 <b>최종 카운터 워드 하나씩</b>만 가지게 합니다.
+    </p>
+
+    <div class="codeblock">
+      <div class="bar">
+        <span>블록 2 · 블록 3 (임시 버퍼 D200~D202 재사용)</span>
+        <span class="dots"><i></i><i></i><i></i></span>
+      </div>
+<pre><code>[블록 2]  F00099
+   +--[ DBSUM  M0210   D000200 ]
+   +--[ DBSUM  M0212   D000201 ]
+   +--[ WAND   M0214   h0003   D000202 ]
+   +--[ BSUM   D000202 D000202 ]
+   +--[ SUM    D000200 D000211  3 ]        ->  D211  (M2100~M2141)
+
+[블록 3]  F00099
+   +--[ DBSUM  M0310   D000200 ]
+   +--[ DBSUM  M0312   D000201 ]
+   +--[ WAND   M0314   h0003   D000202 ]
+   +--[ BSUM   D000202 D000202 ]
+   +--[ SUM    D000200 D000212  3 ]        ->  D212  (M3100~M3141)</code></pre>
+    </div>
+
+    <p>
+      결과는 <b><code>D210</code>(블록 1) · <code>D211</code>(블록 2) · <code>D212</code>(블록 3)</b>, 각각 <b>0~66</b> 범위의 값입니다.
+      터치 화면 상단에는 이 3워드를 숫자 표시기로 올리고, 필요하면 <code>D210+D211+D212</code>를 터치 쪽 계산기로 더해 <b>전체 198개 중 현재 몇 개</b>로 보여 주면 됩니다.
+      (합계까지 PLC에서 만들고 싶으면 <code>SUM D000210 D000213 3</code> 한 줄을 더 붙이면 됩니다.)
+    </p>
+
+    <div class="note">
+      <b>주의 — 예전 테스트용 마스크가 남아 있는 경우</b><br>
+      <code>WAND M0110 h03FF</code> 같은 줄이 남아 있으면, 첫 워드에서 <b><code>A</code>~<code>F</code> 비트가 잘립니다</b>.
+      그러면 <code>M110B</code>처럼 <b>10~15번 비트의 알람은 아무리 떠도 카운트에 안 들어갑니다.</b>
+      66개씩 잡은 블록이라 이 실수는 “가끔 숫자가 하나씩 모자란다”로 나타나서 원인을 찾기 어렵습니다.
+      마스크는 <b>마지막 워드에만</b>, 그것도 <b>남는 비트 수에 맞춰</b> (<code>h0003</code>) 걸어야 합니다.
+    </div>
+
+    <p>
+      그리고 <b>임시 버퍼는 매 스캔 덮어써도 되지만, 최종 카운터(<code>D210</code>~<code>D212</code>)는 절대 임시 버퍼와 겹치면 안 됩니다.</b>
+      블록 1의 결과를 <code>D200</code>에 두면 블록 2가 그것을 지워 버립니다. 블록이 늘어날수록 이 자리 겹침이 제일 흔한 사고입니다.
+    </p>
+
+    <h2>4. 해결 2 — GP-Pro EX 주소 표기 함정 (<code>M00110A</code> vs <code>M01100A</code>)</h2>
+    <p>
+      세는 래더는 금방 붙습니다. 시간을 잡아먹은 건 <b>알람 리스트를 채우는 일</b>이었습니다.
+      198줄을 손으로 넣다 보면 자릿수가 한 칸씩 밀리는데, <b>GP-Pro EX는 그걸 오류로 잡아 주지 않습니다.</b>
+    </p>
+
+    <figure class="breakout">
+      <a href="../images/03-gpproex-alarm-list.jpg" target="_blank" rel="noopener">
+        <img src="../images/03-gpproex-alarm-list.jpg" alt="GP-Pro EX 알람 리스트에서 비트 어드레스가 [PLC1]M001100부터 [PLC1]M00111A까지 순서대로 입력된 화면">
+      </a>
+      <figcaption>GP-Pro EX 알람 리스트의 <b>비트 어드레스</b> 열. <code>[PLC1]M001100</code> → <code>M001109</code> → <code>M00110A</code>~<code>M00110F</code> → <code>M001110</code> 순으로, <b>워드 4자리 + 비트 1자리</b>가 그대로 보입니다. <span class="muted">(클릭하면 원본 크기로 열립니다)</span></figcaption>
+    </figure>
+
+    <h3>드라이버가 읽는 형식</h3>
+    <p>
+      GP-Pro EX의 LS XGT/XGK 드라이버에서 <b>비트 디바이스</b>는 <b>워드 번호 4자리 + 비트 번호 1자리(16진수 <code>0</code>~<code>F</code>)</b>로 읽힙니다.
+      매뉴얼에는 <code>M00000</code>~<code>M2047F</code> 범위로 적혀 있어서 <b>“다섯 자리”</b>로 기억하기 쉽고, 그게 함정의 시작입니다.
+    </p>
+    <p>
+      실제 알람 리스트에 들어가는 값은 <code>M</code> 뒤에 <b><code>0</code>이 하나 더 붙은 여섯 글자</b>입니다.
+      <code>M</code> + <code>0</code> + 워드 4자리 + 비트 1자리 = <code>M001100</code>.
+    </p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>적은 값</th><th>읽히는 자리</th><th>결과</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>[PLC1]M001100</code></td><td>워드 <code>0110</code> · 비트 <code>0</code></td><td class="ok">M1100 알람 (의도한 자리)</td></tr>
+          <tr><td><code>[PLC1]M001109</code></td><td>워드 <code>0110</code> · 비트 <code>9</code></td><td class="ok">M1109 알람</td></tr>
+          <tr><td><code>[PLC1]M00110A</code></td><td>워드 <code>0110</code> · 비트 <code>A</code></td><td class="ok">M1110 알람</td></tr>
+          <tr><td><code>[PLC1]M001110</code></td><td>워드 <code>0111</code> · 비트 <code>0</code></td><td class="ok">M1116 알람 (다음 워드)</td></tr>
+          <tr><td><code>[PLC1]M01100A</code></td><td>워드 <code>1100</code> · 비트 <code>A</code></td><td class="ng">전혀 다른 워드 (M1100번대 워드)</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p>
+      <b><code>M00110A</code>에서 <code>0</code>을 하나 덜 세면 <code>M01100A</code>가 됩니다.</b>
+      글자 하나 차이지만 워드 번호가 <code>0110</code>에서 <code>1100</code>으로 뛰어 버립니다. 즉 <b>알람이 아니라 다른 워드의 비트</b>를 감시하게 됩니다.
+    </p>
+    <p>
+      이게 까다로운 이유는 <b>입력 자체가 거부되지 않는다</b>는 점입니다. 문법에 맞는 주소니까 저장도 되고, 화면에도 정상으로 보입니다.
+      다만 <b>실제로는 다른 비트를 보고 있으니 알람이 영원히 안 뜨거나, 엉뚱한 알람이 뜹니다.</b>
+      그 알람이 실제 현장에서 안 나는 알람이면 <b>몇 주가 지나도 발견되지 않습니다.</b>
+    </p>
+
+    <div class="codeblock">
+      <div class="bar">
+        <span>블록 1 · 올바른 순서 (16진수 인덱스 기준)</span>
+        <span class="dots"><i></i><i></i><i></i></span>
+      </div>
+<pre><code>워드 0110 :  M001100  M001101  M001102  M001103
+             M001104  M001105  M001106  M001107
+             M001108  M001109  M00110A  M00110B
+             M00110C  M00110D  M00110E  M00110F     <- 16개
+
+워드 0111 :  M001110  M001111  M001112  M001113
+             ...
+
+워드 0114 :  M001140  M001141                        <- 여기까지만 (총 66개)</code></pre>
+    </div>
+
+    <h3>블록 2·3에서 더 자주 나는 실수</h3>
+    <ul>
+      <li><b><code>M02110A</code></b> — 블록 2에서 <code>0</code>을 하나 더 넣은 경우. 워드가 <code>2110</code>으로 밀립니다.</li>
+      <li><b><code>M002120</code></b> — <b>앞 워드를 통째로 건너뛴</b> 경우. <code>M002110</code> 다음에 와야 할 자리입니다.</li>
+      <li><b>엑셀 알람표 자체의 오타</b> — 원본 표에서 <code>M1119</code> 다음이 <code>M112A</code>처럼 적혀 있는 경우가 있습니다.
+        이걸 그대로 GP-Pro EX에 붙여 넣으면 한 칸이 비고, 그 뒤는 <b>전부 한 칸씩 밀립니다.</b></li>
+    </ul>
+
+    <div class="note">
+      <b>그래서 이렇게 합니다</b> — 알람 리스트는 손으로 채우지 않고 <b>엑셀에서 16진수로 생성</b>합니다.
+      <code>워드 = 시작 + INT(인덱스/16)</code>, <code>비트 = 인덱스 MOD 16</code>으로 만들어 <b>0~F를 문자로 변환</b>한 뒤, 마지막에 <b>198줄 전체를 16진수 순서로 전수 검수</b>합니다.
+      “<code>F</code> 다음에 비트가 <code>0</code>으로 돌아가고 워드가 1 증가했는지”만 눈으로 훑어도 대부분 걸러집니다.
+    </div>
+
+    <h2>5. 확인 — 비트 하나씩 켜 보고 숫자를 본다</h2>
+    <ol>
+      <li>XG5000 모니터에서 <b><code>D210</code>~<code>D212</code></b>를 띄웁니다.</li>
+      <li><code>M1100</code>을 강제 ON → <code>D210</code>이 <b>1</b>이 되는지 확인</li>
+      <li><code>M1109</code>·<code>M1110</code>(비트 <code>9</code>·<code>A</code>)처럼 <b>경계 비트</b>를 켜서 <b>2</b>가 되는지 확인</li>
+      <li><code>M1140</code>·<code>M1141</code>(마지막 2비트)을 켜서 <b>4</b>가 되는지 확인 → 마스크가 맞는지 여기서 판정</li>
+      <li><code>M1142</code> 이상(안 쓰는 비트)을 켜도 <b>숫자가 안 변하는지</b> 확인</li>
+      <li>블록 2·3도 같은 방식으로, 마지막에 <b>198개 전부 ON</b> 시켜 <code>D210</code>·<code>D211</code>·<code>D212</code>가 각각 <b>66</b>이 되는지 확인</li>
+    </ol>
+    <p>
+      마지막 항목이 가장 중요합니다. <b>66이 안 나오면</b> 대개 셋 중 하나입니다 —
+      마스크가 첫 워드에 걸려 있거나(<code>03FF</code>), 마지막 워드 주소가 한 칸 어긋났거나, 블록 간 임시 버퍼가 겹친 경우.
+    </p>
+
+    <h2>6. 다시 만나면 이 순서로</h2>
+    <ol>
+      <li>터치에 <b>현재 발생 개수 시스템 변수가 없다</b>는 걸 먼저 인정하고, <b>PLC에서 세는 쪽</b>으로 방향을 잡기</li>
+      <li>알람 블록 비트를 <b>16의 배수 + 나머지</b>로 보고, <b>워드 4자리 + 마지막 2비트</b> 구조로 정리</li>
+      <li><code>DBSUM</code> ×2 + <code>WAND</code>(마지막 워드) + <code>BSUM</code> + <code>SUM</code> <b>5줄</b>로 블록당 카운트</li>
+      <li>최종 카운터는 <b>블록별 1워드</b>씩, 임시 버퍼와 <b>절대 겹치지 않게</b></li>
+      <li>GP-Pro EX 알람 리스트 주소는 <b><code>M001100</code>꼴 여섯 글자</b> — <code>0</code> 하나 덜어 <code>M01100A</code>가 되지 않았는지 확인</li>
+      <li>마지막에 <b>198개 전부 ON → 66/66/66</b>으로 검증</li>
+    </ol>
+    <p>
+      알람이 많아질수록 <b>“몇 개 떠 있는지”는 사람이 세는 값이 아니라 PLC가 세는 값</b>이 되어야 합니다.
+      래더 5줄이면 끝나는 일을 터치 설정에서 찾느라 반나절 쓰지 않으시길.
+    </p>
+
+    <div class="tags">
+      <span class="tag">#LSPLC</span>
+      <span class="tag">#XGK</span>
+      <span class="tag">#Pro-face</span>
+      <span class="tag">#GPProEX</span>
+      <span class="tag">#ST6000</span>
+      <span class="tag">#알람카운트</span>
+      <span class="tag">#DBSUM</span>
+      <span class="tag">#BSUM</span>
+      <span class="tag">#비트주소</span>
+      <span class="tag">#HMI</span>
+    </div>
+
+    <div class="pager">
+      <a href="02-xgk-modbus-m0100-bit-address.html">← 2편 · M1000 비트 주소 함정</a>
+      <a href="../index.html">글 목록 →</a>
+    </div>
+
+  </main>
+</main>
+
+<footer class="site">
+  <div class="wrap foot">
+    <span>© 2026 CDU · LS PLC · HMI 자동화 노트</span>
+    <a href="../index.html">홈으로</a>
+  </div>
+</footer>
+
+</body>
+</html>
