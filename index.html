@@ -7,7 +7,7 @@
 <meta name="description" content="데이터센터 CDU, LS PLC(XGK·GLOFA), Pro-face HMI 현장에서 부딪힌 것들을 정리하는 기술 노트.">
 <meta property="og:title" content="CDU · LS PLC · HMI 자동화 노트">
 <meta property="og:description" content="데이터센터 CDU, LS PLC(XGK·GLOFA), Pro-face HMI 현장에서 부딪힌 것들을 정리하는 기술 노트.">
-<meta property="og:image" content="images/03-xgk-proface-alarm.png">
+<meta property="og:image" content="images/04-gpproex-slider-knob.png">
 <script>
   (function(){try{
     var k=localStorage.getItem('blog_lang'), p=new URLSearchParams(location.search).get('lang');
@@ -222,8 +222,33 @@
   <section id="posts">
     <div class="sec-head">
       <h2>글</h2>
-      <span class="count">3편</span>
+      <span class="count">4편</span>
     </div>
+
+    <article class="post-card">
+      <a class="thumb" href="posts/04-gpproex-drag-slider-knob.html" aria-label="4편 읽기">
+        <img src="images/04-gpproex-slider-knob.png" alt="세 개의 가로 슬라이더 바와 각각 다른 위치에 놓인 메탈 원형 노브가 있는 HMI 화면 개념 일러스트">
+      </a>
+      <div class="body">
+        <div class="kicker">
+          <span>Pro-face / GP-Pro EX</span>
+          <span class="dot"></span>
+          <time datetime="2026-12-17">2026. 12. 17</time>
+        </div>
+        <h3><a href="posts/04-gpproex-drag-slider-knob.html">GP-Pro EX에서 손가락 드래그 슬라이더와 이동 노브(Knob) 직접 만들기 (LS9235 + D-Script)</a></h3>
+        <p>
+          GP-Pro EX에는 기본 드래그 슬라이더 파츠가 없다. 터치 좌표 시스템 영역(<code>LS9235~LS9237</code>)과 16비트 D-Script,
+          이미지 위치 이동 애니메이션을 조합해 CDU 3대 독립 슬라이더와 3D 메탈 노브를 구현한 방법과 32비트 함정까지.
+        </p>
+        <div class="tags">
+          <span class="tag">#GP-Pro EX</span>
+          <span class="tag">#D-Script</span>
+          <span class="tag">#슬라이더</span>
+          <span class="tag">#LS9235</span>
+        </div>
+        <a class="read" href="posts/04-gpproex-drag-slider-knob.html">4편 읽기 <span class="arrow">→</span></a>
+      </div>
+    </article>
 
     <article class="post-card">
       <a class="thumb" href="posts/03-xgk-proface-alarm-count.html" aria-label="3편 읽기">
@@ -337,8 +362,33 @@
   <section id="posts-en">
     <div class="sec-head">
       <h2>Posts</h2>
-      <span class="count">3 Posts</span>
+      <span class="count">4 Posts</span>
     </div>
+
+    <article class="post-card">
+      <a class="thumb" href="posts/04-gpproex-drag-slider-knob.html" aria-label="Read post 4">
+        <img src="images/04-gpproex-slider-knob.png" alt="Concept illustration of an HMI screen with three horizontal slider bars and a metallic round knob resting at a different position on each">
+      </a>
+      <div class="body">
+        <div class="kicker">
+          <span>Pro-face / GP-Pro EX</span>
+          <span class="dot"></span>
+          <time datetime="2026-12-17">Dec 17, 2026</time>
+        </div>
+        <h3><a href="posts/04-gpproex-drag-slider-knob.html">Building a Touch Drag Slider with a Moving Knob in GP-Pro EX (LS9235 + D-Script)</a></h3>
+        <p>
+          GP-Pro EX has no built-in drag slider part. Here is how to build three independent CDU sliders with a moving 3D metallic knob
+          using touch coordinates (<code>LS9235</code>–<code>LS9237</code>), 16-bit D-Script, and image position animation — including the 32-bit trap.
+        </p>
+        <div class="tags">
+          <span class="tag">#GP-Pro EX</span>
+          <span class="tag">#D-Script</span>
+          <span class="tag">#Slider</span>
+          <span class="tag">#LS9235</span>
+        </div>
+        <a class="read" href="posts/04-gpproex-drag-slider-knob.html">Read post 4 <span class="arrow">→</span></a>
+      </div>
+    </article>
 
     <article class="post-card">
       <a class="thumb" href="posts/03-xgk-proface-alarm-count.html" aria-label="Read post 3">
