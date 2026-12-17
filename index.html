@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="ko" data-title-ko="CDU · LS PLC · HMI 자동화 노트" data-title-en="CDU · LS PLC · HMI Automation Notes" data-desc-ko="데이터센터 CDU, LS PLC(XGK·GLOFA), Pro-face HMI 현장에서 부딪힌 것들을 정리하는 기술 노트." data-desc-en="Field notes on data center CDU equipment, LS PLC (XGK · GLOFA) and Pro-face HMI integration — where the manual stops working, and the workarounds that do.">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,6 +8,16 @@
 <meta property="og:title" content="CDU · LS PLC · HMI 자동화 노트">
 <meta property="og:description" content="데이터센터 CDU, LS PLC(XGK·GLOFA), Pro-face HMI 현장에서 부딪힌 것들을 정리하는 기술 노트.">
 <meta property="og:image" content="images/03-xgk-proface-alarm.png">
+<script>
+  (function(){try{
+    var k=localStorage.getItem('blog_lang'), p=new URLSearchParams(location.search).get('lang');
+    var l=((p||k||'')+'').toLowerCase();
+    if(l!=='ko'&&l!=='en'){ l=((navigator.language||'ko')+'').toLowerCase().indexOf('en')===0?'en':'ko'; }
+    document.documentElement.lang=l;
+    var t=document.documentElement.getAttribute('data-title-'+l);
+    if(t){ document.title=t; }
+  }catch(e){}})();
+</script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <style>
   :root{
@@ -34,6 +44,24 @@
   a{color:inherit; text-decoration:none}
   .wrap{max-width:var(--max); margin:0 auto; padding:0 22px}
 
+  /* language switch */
+  html[lang="en"] [data-lang="ko"]{display:none !important}
+  html[lang="ko"] [data-lang="en"]{display:none !important}
+  .lang-switch{
+    display:inline-flex; align-items:center; gap:2px; margin-left:6px; padding:3px;
+    background:#fff; border:1px solid var(--line); border-radius:999px;
+    box-shadow:0 1px 2px rgba(16,24,40,.05);
+  }
+  .lang-switch button{
+    appearance:none; -webkit-appearance:none; border:0; background:transparent; color:var(--ink-mute);
+    font-family:inherit; font-size:12.5px; font-weight:800; letter-spacing:.03em; line-height:1;
+    padding:6px 10px; border-radius:999px; cursor:pointer;
+    transition:background .18s ease, color .18s ease;
+  }
+  .lang-switch button:hover{color:var(--accent)}
+  .lang-switch button.on{background:var(--accent); color:#fff}
+  .lang-switch button:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+
   /* header */
   header.site{
     position:sticky; top:0; z-index:20;
@@ -47,6 +75,7 @@
     width:30px; height:30px; border-radius:9px; display:grid; place-items:center;
     background:linear-gradient(145deg,#2f6bff,#0b3bb3); color:#fff; font-size:14px; font-weight:800;
     box-shadow:0 6px 14px rgba(32,88,224,.28);
+    flex:none;
   }
   .brand span.sub{font-weight:600; color:var(--ink-mute); font-size:13px}
   .nav-links{display:flex; align-items:center; gap:6px}
@@ -136,6 +165,14 @@
     .brand span.sub{display:none}
     .about{padding:24px 20px}
   }
+  @media (max-width:520px){
+    .nav{height:58px; gap:8px}
+    .nav-links{gap:2px}
+    .nav-links a{padding:6px 7px; font-size:12.5px}
+    .lang-switch{margin-left:2px; padding:2px}
+    .lang-switch button{padding:5px 8px; font-size:11.5px}
+    .brand{gap:8px; font-size:14px}
+  }
 </style>
 </head>
 <body>
@@ -144,17 +181,26 @@
   <div class="wrap nav">
     <a class="brand" href="index.html">
       <span class="mark">JN</span>
-      <span>CDU · LS PLC · HMI <span class="sub">자동화 노트</span></span>
+      <span>CDU · LS PLC · HMI <span class="sub" data-lang="ko">자동화 노트</span><span class="sub" data-lang="en">Automation Notes</span></span>
     </a>
     <nav class="nav-links">
-      <a href="index.html">홈</a>
-      <a href="#posts">글</a>
-      <a href="#about">소개</a>
+      <a href="index.html" data-lang="ko">홈</a>
+      <a href="index.html" data-lang="en">Home</a>
+      <a href="#posts" data-lang="ko">글</a>
+      <a href="#posts-en" data-lang="en">Posts</a>
+      <a href="#about" data-lang="ko">소개</a>
+      <a href="#about-en" data-lang="en">About</a>
+      <span class="lang-switch" role="group" aria-label="Language / 언어">
+        <button type="button" data-set-lang="ko" aria-pressed="true" lang="ko">KO</button>
+        <button type="button" data-set-lang="en" aria-pressed="false" lang="en">EN</button>
+      </span>
     </nav>
   </div>
 </header>
 
 <main class="wrap">
+
+<div data-lang="ko">
 
   <section class="hero">
     <h1>현장에서 막혔던 것들을<br><em>다음에 한 번에</em> 지나가기 위한 노트</h1>
@@ -267,14 +313,175 @@
     </ul>
   </section>
 
+</div>
+
+<div data-lang="en">
+
+  <section class="hero">
+    <h1>Notes so that the places I got stuck<br><em>take one pass</em> next time</h1>
+    <p class="lead">
+      Data center CDU operations, LS PLC (XGK · GLOFA), Pro-face HMI integration.
+      Here I write down where the manual stops working and the way around it that did — with the actual ladder code and screen settings.
+    </p>
+    <div class="chips">
+      <span class="chip blue">LS PLC</span>
+      <span class="chip blue">Pro-face / GP-Pro EX</span>
+      <span class="chip">CDU</span>
+      <span class="chip">HMI</span>
+      <span class="chip">Modbus</span>
+      <span class="chip">Field notes</span>
+    </div>
+  </section>
+
+  <section id="posts-en">
+    <div class="sec-head">
+      <h2>Posts</h2>
+      <span class="count">3 Posts</span>
+    </div>
+
+    <article class="post-card">
+      <a class="thumb" href="posts/03-xgk-proface-alarm-count.html" aria-label="Read post 3">
+        <img src="images/03-xgk-proface-alarm.png" alt="Concept illustration linking a ladder program, 198 alarm lamps and an HMI screen">
+      </a>
+      <div class="body">
+        <div class="kicker">
+          <span>LS PLC / Pro-face</span>
+          <span class="dot"></span>
+          <time datetime="2026-12-17">Dec 17, 2026</time>
+        </div>
+        <h3><a href="posts/03-xgk-proface-alarm-count.html">Counting 198 Pro-face ST6000 alarms in real time — and a GP-Pro EX address trap</a></h3>
+        <p>
+          GP-Pro EX has no system variable for <b>how many alarms are active right now</b> in a block.
+          Here is how XGK counts 198 (66 × 3) in a <b>five-line ladder</b> with <code>DBSUM</code>, <code>BSUM</code> and <code>SUM</code> and passes the totals to <code>D210</code>~<code>D212</code> —
+          plus the address trap that turns <code>M00110A</code> into <code>M01100A</code> without a warning.
+        </p>
+        <div class="tags">
+          <span class="tag">#XGK</span>
+          <span class="tag">#GP-Pro EX</span>
+          <span class="tag">#AlarmCount</span>
+          <span class="tag">#DBSUM</span>
+        </div>
+        <a class="read" href="posts/03-xgk-proface-alarm-count.html">Read post 3 <span class="arrow">→</span></a>
+      </div>
+    </article>
+
+    <article class="post-card">
+      <a class="thumb" href="posts/02-xgk-modbus-m0100-bit-address.html" aria-label="Read post 2">
+        <img src="images/blog-02-xgk-modbus-bit.png" alt="Diagram of bit data crossing from an XGK PLC to a Modbus master in word-sized blocks">
+      </a>
+      <div class="body">
+        <div class="kicker">
+          <span>LS PLC / Modbus</span>
+          <span class="dot"></span>
+          <time datetime="2026-12-16">Dec 16, 2026</time>
+        </div>
+        <h3><a href="posts/02-xgk-modbus-m0100-bit-address.html">XGK-CPUSN P2P: why M1000 stayed all zeros (the M0100 bit-address trap)</a></h3>
+        <p>
+          I saved Discrete Inputs into <code>M01000</code>. Comms were fine; <code>M1000</code> was all zeros.
+          How a BIT device is really read as <b>four word digits plus one bit digit</b>, and how <code>M10000</code> · <code>M10020</code> put it right.
+        </p>
+        <div class="tags">
+          <span class="tag">#XGK</span>
+          <span class="tag">#Modbus</span>
+          <span class="tag">#P2P</span>
+          <span class="tag">#BitAddress</span>
+        </div>
+        <a class="read" href="posts/02-xgk-modbus-m0100-bit-address.html">Read post 2 <span class="arrow">→</span></a>
+      </div>
+    </article>
+
+    <article class="post-card">
+      <a class="thumb" href="posts/01-xgk-proface-time-sync.html" aria-label="Read post 1">
+        <img src="images/blog-01-xgk-proface-sync.png" alt="Diagram of clock synchronisation between an XGK PLC and a Pro-face touch panel">
+      </a>
+      <div class="body">
+        <div class="kicker">
+          <span>LS PLC / Pro-face</span>
+          <span class="dot"></span>
+          <time datetime="2026-12-16">Dec 16, 2026</time>
+        </div>
+        <h3><a href="posts/01-xgk-proface-time-sync.html">XGK-CPUSN ↔ PFXST6600WADE clock sync in one pass (with the DATERD2 workaround)</a></h3>
+        <p>
+          The clock is packed into F0053~F0055. Split it into six words and point GP-Pro EX <b>Time Update</b> at them.
+          Then the ladder to use when <code>DATERD2</code> stops at E2000 on an older CPU — step by step.
+        </p>
+        <div class="tags">
+          <span class="tag">#XGK</span>
+          <span class="tag">#XG5000</span>
+          <span class="tag">#GP-Pro EX</span>
+          <span class="tag">#TimeSync</span>
+        </div>
+        <a class="read" href="posts/01-xgk-proface-time-sync.html">Read post 1 <span class="arrow">→</span></a>
+      </div>
+    </article>
+  </section>
+
+  <section id="about-en" class="about">
+    <h2>About</h2>
+    <p>
+      I work on data center CDU (Coolant Distribution Unit) operation programs and PLC · HMI automation.
+      This page is a personal engineering notebook, kept so that meeting the same problem again costs less searching and fewer guesses.
+    </p>
+    <ul>
+      <li>Mostly about: CDU parallel operation, LS XGK / GLOFA ladder, Pro-face GP-Pro EX, Modbus communication</li>
+      <li>What I keep: only the code and screen settings that actually passed on site</li>
+    </ul>
+  </section>
+
+</div>
+
 </main>
 
 <footer class="site">
   <div class="wrap foot">
-    <span>© 2026 CDU · LS PLC · HMI 자동화 노트</span>
-    <a href="https://github.com/jungnamkim6965/jungnamkim6965.github.io" target="_blank" rel="noopener">GitHub 저장소</a>
+    <span>© 2026 CDU · LS PLC · HMI <span data-lang="ko">자동화 노트</span><span data-lang="en">Automation Notes</span></span>
+    <a href="https://github.com/jungnamkim6965/jungnamkim6965.github.io" target="_blank" rel="noopener"><span data-lang="ko">GitHub 저장소</span><span data-lang="en">GitHub repository</span></a>
   </div>
 </footer>
+
+<script>
+(function(){
+  var KEY='blog_lang';
+  var root=document.documentElement;
+  function norm(v){ v=(''+(v||'')).toLowerCase(); return (v==='ko'||v==='en')?v:null; }
+  function apply(lang,save){
+    if(lang!=='ko'&&lang!=='en') lang='ko';
+    root.setAttribute('lang',lang);
+    var t=root.getAttribute('data-title-'+lang);
+    if(t){
+      document.title=t;
+      var ot=document.querySelector('meta[property="og:title"]');
+      if(ot) ot.setAttribute('content',t);
+    }
+    var d=root.getAttribute('data-desc-'+lang);
+    if(d){
+      var m=document.querySelector('meta[name="description"]'); if(m) m.setAttribute('content',d);
+      var od=document.querySelector('meta[property="og:description"]'); if(od) od.setAttribute('content',d);
+    }
+    var btns=document.querySelectorAll('[data-set-lang]');
+    for(var i=0;i<btns.length;i++){
+      var on=btns[i].getAttribute('data-set-lang')===lang;
+      if(on){ btns[i].classList.add('on'); } else { btns[i].classList.remove('on'); }
+      btns[i].setAttribute('aria-pressed',on?'true':'false');
+    }
+    if(save){ try{ localStorage.setItem(KEY,lang); }catch(e){} }
+    try{
+      var u=new URL(location.href);
+      if(save||u.searchParams.has('lang')){
+        u.searchParams.set('lang',lang);
+        history.replaceState(null,'',u.toString());
+      }
+    }catch(e){}
+  }
+  var btns=document.querySelectorAll('[data-set-lang]');
+  for(var i=0;i<btns.length;i++){
+    btns[i].addEventListener('click',function(){ apply(this.getAttribute('data-set-lang'),true); });
+  }
+  var p=norm(new URLSearchParams(location.search).get('lang'));
+  var cur=norm(root.getAttribute('lang'))||'ko';
+  apply(p||cur,p?true:false);
+})();
+</script>
 
 </body>
 </html>
