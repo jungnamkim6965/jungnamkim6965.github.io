@@ -232,7 +232,7 @@
     <span class="date">2026. 12. 17</span>
     <span class="dot"></span>
     <span class="read-time">약 7분</span>
-    <span class="stat" data-abacus-key="post-03" data-abacus-hit="1" hidden><span data-lang="ko">· 조회 <b class="stat-n">0</b></span><span data-lang="en">· <b class="stat-n">0</b> views</span></span>
+    <span class="stat" data-abacus-key="post-03" data-abacus-hit="1" hidden><span data-lang="ko">· 조회 <b class="stat-n">0</b></span><span data-lang="en">· <b class="stat-n">0</b> <span class="stat-u" data-one="view" data-many="views">views</span></span></span>
   </div>
 
   <h1 class="title">[LS PLC / Pro-face] 프로페이스 ST6000 알람 198개 실시간 카운트와 GP-Pro EX 주소 표기 함정</h1>
@@ -549,7 +549,7 @@
     <span class="date">Dec 17, 2026</span>
     <span class="dot"></span>
     <span class="read-time">7 min read</span>
-    <span class="stat" data-abacus-key="post-03" data-abacus-hit="1" hidden><span data-lang="ko">· 조회 <b class="stat-n">0</b></span><span data-lang="en">· <b class="stat-n">0</b> views</span></span>
+    <span class="stat" data-abacus-key="post-03" data-abacus-hit="1" hidden><span data-lang="ko">· 조회 <b class="stat-n">0</b></span><span data-lang="en">· <b class="stat-n">0</b> <span class="stat-u" data-one="view" data-many="views">views</span></span></span>
   </div>
 
   <h1 class="title">[LS PLC / Pro-face] Counting 198 Pro-face ST6000 alarms in real time — and a GP-Pro EX address trap</h1>
@@ -864,7 +864,7 @@ word 0114 :  M001140  M001141                        <- ends here (66 in total)<
   <div class="wrap foot">
     <div class="foot-l">
       <span>© 2026 CDU · LS PLC · HMI <span data-lang="ko">자동화 노트</span><span data-lang="en">Automation Notes</span></span>
-      <span class="stat" data-abacus-key="site-visits" data-abacus-hit="1" hidden><span data-lang="ko">방문자 <b class="stat-n">0</b></span><span data-lang="en"><b class="stat-n">0</b> visits</span></span>
+      <span class="stat" data-abacus-key="site-visits" data-abacus-hit="1" hidden><span data-lang="ko">방문자 <b class="stat-n">0</b></span><span data-lang="en"><b class="stat-n">0</b> <span class="stat-u" data-one="visit" data-many="visits">visits</span></span></span>
     </div>
     <a href="../index.html"><span data-lang="ko">홈으로</span><span data-lang="en">Home</span></a>
   </div>
@@ -953,6 +953,11 @@ word 0114 :  M001140  M001141                        <- ends here (66 in total)<
     for(var i=0;i<els.length;i++){
       var ns=els[i].querySelectorAll('.stat-n');
       for(var j=0;j<ns.length;j++){ ns[j].textContent=fmt(n); }
+      var us=els[i].querySelectorAll('.stat-u');
+      for(var j=0;j<us.length;j++){
+        var one=us[j].getAttribute('data-one'), many=us[j].getAttribute('data-many');
+        if(one&&many){ us[j].textContent=(n===1?one:many); }
+      }
       els[i].removeAttribute('hidden');
       els[i].setAttribute('data-abacus-value',String(n));
     }

@@ -215,7 +215,7 @@
     <span class="date">2026. 12. 16</span>
     <span class="dot"></span>
     <span class="read-time">약 6분</span>
-    <span class="stat" data-abacus-key="post-01" data-abacus-hit="1" hidden><span data-lang="ko">· 조회 <b class="stat-n">0</b></span><span data-lang="en">· <b class="stat-n">0</b> views</span></span>
+    <span class="stat" data-abacus-key="post-01" data-abacus-hit="1" hidden><span data-lang="ko">· 조회 <b class="stat-n">0</b></span><span data-lang="en">· <b class="stat-n">0</b> <span class="stat-u" data-one="view" data-many="views">views</span></span></span>
   </div>
 
   <h1 class="title">[LS PLC / 프로페이스] XGK-CPUSN ↔ PFXST6600WADE 시간 동기화 한 번에 끝내기 (DATERD2 에러 우회 포함)</h1>
@@ -351,7 +351,7 @@
     <span class="date">Dec 16, 2026</span>
     <span class="dot"></span>
     <span class="read-time">6 min read</span>
-    <span class="stat" data-abacus-key="post-01" data-abacus-hit="1" hidden><span data-lang="ko">· 조회 <b class="stat-n">0</b></span><span data-lang="en">· <b class="stat-n">0</b> views</span></span>
+    <span class="stat" data-abacus-key="post-01" data-abacus-hit="1" hidden><span data-lang="ko">· 조회 <b class="stat-n">0</b></span><span data-lang="en">· <b class="stat-n">0</b> <span class="stat-u" data-one="view" data-many="views">views</span></span></span>
   </div>
 
   <h1 class="title">[LS PLC / Pro-face] XGK-CPUSN ↔ PFXST6600WADE clock sync in one pass (with the DATERD2 workaround)</h1>
@@ -485,7 +485,7 @@
   <div class="wrap foot">
     <div class="foot-l">
       <span>© 2026 CDU · LS PLC · HMI <span data-lang="ko">자동화 노트</span><span data-lang="en">Automation Notes</span></span>
-      <span class="stat" data-abacus-key="site-visits" data-abacus-hit="1" hidden><span data-lang="ko">방문자 <b class="stat-n">0</b></span><span data-lang="en"><b class="stat-n">0</b> visits</span></span>
+      <span class="stat" data-abacus-key="site-visits" data-abacus-hit="1" hidden><span data-lang="ko">방문자 <b class="stat-n">0</b></span><span data-lang="en"><b class="stat-n">0</b> <span class="stat-u" data-one="visit" data-many="visits">visits</span></span></span>
     </div>
     <a href="../index.html"><span data-lang="ko">홈으로</span><span data-lang="en">Home</span></a>
   </div>
@@ -574,6 +574,11 @@
     for(var i=0;i<els.length;i++){
       var ns=els[i].querySelectorAll('.stat-n');
       for(var j=0;j<ns.length;j++){ ns[j].textContent=fmt(n); }
+      var us=els[i].querySelectorAll('.stat-u');
+      for(var j=0;j<us.length;j++){
+        var one=us[j].getAttribute('data-one'), many=us[j].getAttribute('data-many');
+        if(one&&many){ us[j].textContent=(n===1?one:many); }
+      }
       els[i].removeAttribute('hidden');
       els[i].setAttribute('data-abacus-value',String(n));
     }

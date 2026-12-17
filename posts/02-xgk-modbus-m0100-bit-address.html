@@ -232,7 +232,7 @@
     <span class="date">2026. 12. 16</span>
     <span class="dot"></span>
     <span class="read-time">약 5분</span>
-    <span class="stat" data-abacus-key="post-02" data-abacus-hit="1" hidden><span data-lang="ko">· 조회 <b class="stat-n">0</b></span><span data-lang="en">· <b class="stat-n">0</b> views</span></span>
+    <span class="stat" data-abacus-key="post-02" data-abacus-hit="1" hidden><span data-lang="ko">· 조회 <b class="stat-n">0</b></span><span data-lang="en">· <b class="stat-n">0</b> <span class="stat-u" data-one="view" data-many="views">views</span></span></span>
   </div>
 
   <h1 class="title">[LS PLC / Modbus] XGK-CPUSN P2P 통신 시 M1000 비트 주소 함정 해결기 (M0100으로 들어가는 이유)</h1>
@@ -404,7 +404,7 @@
     <span class="date">Dec 16, 2026</span>
     <span class="dot"></span>
     <span class="read-time">5 min read</span>
-    <span class="stat" data-abacus-key="post-02" data-abacus-hit="1" hidden><span data-lang="ko">· 조회 <b class="stat-n">0</b></span><span data-lang="en">· <b class="stat-n">0</b> views</span></span>
+    <span class="stat" data-abacus-key="post-02" data-abacus-hit="1" hidden><span data-lang="ko">· 조회 <b class="stat-n">0</b></span><span data-lang="en">· <b class="stat-n">0</b> <span class="stat-u" data-one="view" data-many="views">views</span></span></span>
   </div>
 
   <h1 class="title">[LS PLC / Modbus] XGK-CPUSN P2P: why M1000 stayed all zeros (the M0100 bit-address trap)</h1>
@@ -574,7 +574,7 @@
   <div class="wrap foot">
     <div class="foot-l">
       <span>© 2026 CDU · LS PLC · HMI <span data-lang="ko">자동화 노트</span><span data-lang="en">Automation Notes</span></span>
-      <span class="stat" data-abacus-key="site-visits" data-abacus-hit="1" hidden><span data-lang="ko">방문자 <b class="stat-n">0</b></span><span data-lang="en"><b class="stat-n">0</b> visits</span></span>
+      <span class="stat" data-abacus-key="site-visits" data-abacus-hit="1" hidden><span data-lang="ko">방문자 <b class="stat-n">0</b></span><span data-lang="en"><b class="stat-n">0</b> <span class="stat-u" data-one="visit" data-many="visits">visits</span></span></span>
     </div>
     <a href="../index.html"><span data-lang="ko">홈으로</span><span data-lang="en">Home</span></a>
   </div>
@@ -663,6 +663,11 @@
     for(var i=0;i<els.length;i++){
       var ns=els[i].querySelectorAll('.stat-n');
       for(var j=0;j<ns.length;j++){ ns[j].textContent=fmt(n); }
+      var us=els[i].querySelectorAll('.stat-u');
+      for(var j=0;j<us.length;j++){
+        var one=us[j].getAttribute('data-one'), many=us[j].getAttribute('data-many');
+        if(one&&many){ us[j].textContent=(n===1?one:many); }
+      }
       els[i].removeAttribute('hidden');
       els[i].setAttribute('data-abacus-value',String(n));
     }
