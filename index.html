@@ -165,13 +165,14 @@
     .brand span.sub{display:none}
     .about{padding:24px 20px}
   }
-  @media (max-width:520px){
+  @media (max-width:560px){
     .nav{height:58px; gap:8px}
     .nav-links{gap:2px}
     .nav-links a{padding:6px 7px; font-size:12.5px}
     .lang-switch{margin-left:2px; padding:2px}
     .lang-switch button{padding:5px 8px; font-size:11.5px}
     .brand{gap:8px; font-size:14px}
+    .brand .brand-text{display:none}
   }
 </style>
 </head>
@@ -181,7 +182,7 @@
   <div class="wrap nav">
     <a class="brand" href="index.html">
       <span class="mark">JN</span>
-      <span>CDU · LS PLC · HMI <span class="sub" data-lang="ko">자동화 노트</span><span class="sub" data-lang="en">Automation Notes</span></span>
+      <span class="brand-text">CDU · LS PLC · HMI <span class="sub" data-lang="ko">자동화 노트</span><span class="sub" data-lang="en">Automation Notes</span></span>
     </a>
     <nav class="nav-links">
       <a href="index.html" data-lang="ko">홈</a>
