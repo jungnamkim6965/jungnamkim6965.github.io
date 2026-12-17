@@ -257,7 +257,7 @@
     </p>
     <p class="muted">
       (블로그에서는 읽기 쉽게 <code>M1100</code>처럼 네 자리로 적었지만, XGK 비트 주소는 <b>워드 4자리 + 비트 1자리</b>로 <code>M01100</code>~<code>M01141</code>입니다.
-      GP-Pro EX 알람 리스트에는 앞에 <code>0</code>이 하나 더 붙어 <code>M001100</code>꼴로 들어갑니다. 이 자릿수가 3번 항목의 함정입니다.)
+      GP-Pro EX 알람 리스트에는 앞에 <code>0</code>이 하나 더 붙어 <code>M001100</code>꼴로 들어갑니다. 이 자릿수가 4번 항목의 함정입니다.)
     </p>
 
     <h2>2. 설계 — 세는 일만 PLC로 넘긴다</h2>
@@ -391,8 +391,8 @@
         <tbody>
           <tr><td><code>[PLC1]M001100</code></td><td>워드 <code>0110</code> · 비트 <code>0</code></td><td class="ok">M1100 알람 (의도한 자리)</td></tr>
           <tr><td><code>[PLC1]M001109</code></td><td>워드 <code>0110</code> · 비트 <code>9</code></td><td class="ok">M1109 알람</td></tr>
-          <tr><td><code>[PLC1]M00110A</code></td><td>워드 <code>0110</code> · 비트 <code>A</code></td><td class="ok">M1110 알람</td></tr>
-          <tr><td><code>[PLC1]M001110</code></td><td>워드 <code>0111</code> · 비트 <code>0</code></td><td class="ok">M1116 알람 (다음 워드)</td></tr>
+          <tr><td><code>[PLC1]M00110A</code></td><td>워드 <code>0110</code> · 비트 <code>A</code></td><td class="ok">M110A 알람 (10번 비트)</td></tr>
+          <tr><td><code>[PLC1]M001110</code></td><td>워드 <code>0111</code> · 비트 <code>0</code></td><td class="ok">다음 워도의 첫 알람</td></tr>
           <tr><td><code>[PLC1]M01100A</code></td><td>워드 <code>1100</code> · 비트 <code>A</code></td><td class="ng">전혀 다른 워드 (M1100번대 워드)</td></tr>
         </tbody>
       </table>
@@ -442,8 +442,8 @@
     <ol>
       <li>XG5000 모니터에서 <b><code>D210</code>~<code>D212</code></b>를 띄웁니다.</li>
       <li><code>M1100</code>을 강제 ON → <code>D210</code>이 <b>1</b>이 되는지 확인</li>
-      <li><code>M1109</code>·<code>M1110</code>(비트 <code>9</code>·<code>A</code>)처럼 <b>경계 비트</b>를 켜서 <b>2</b>가 되는지 확인</li>
-      <li><code>M1140</code>·<code>M1141</code>(마지막 2비트)을 켜서 <b>4</b>가 되는지 확인 → 마스크가 맞는지 여기서 판정</li>
+      <li><code>M1109</code>·<code>M110A</code>(비트 <code>9</code>·<code>A</code>)처럼 <b>경계 비트</b>를 켜서 <b>3</b>이 되는지 확인</li>
+      <li><code>M1140</code>·<code>M1141</code>(마지막 2비트)을 켜서 <b>5</b>가 되는지 확인 → 마스크가 맞는지 여기서 판정</li>
       <li><code>M1142</code> 이상(안 쓰는 비트)을 켜도 <b>숫자가 안 변하는지</b> 확인</li>
       <li>블록 2·3도 같은 방식으로, 마지막에 <b>198개 전부 ON</b> 시켜 <code>D210</code>·<code>D211</code>·<code>D212</code>가 각각 <b>66</b>이 되는지 확인</li>
     </ol>
