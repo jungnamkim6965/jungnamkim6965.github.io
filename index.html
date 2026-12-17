@@ -7,7 +7,7 @@
 <meta name="description" content="데이터센터 CDU, LS PLC(XGK·GLOFA), Pro-face HMI 현장에서 부딪힌 것들을 정리하는 기술 노트.">
 <meta property="og:title" content="CDU · LS PLC · HMI 자동화 노트">
 <meta property="og:description" content="데이터센터 CDU, LS PLC(XGK·GLOFA), Pro-face HMI 현장에서 부딪힌 것들을 정리하는 기술 노트.">
-<meta property="og:image" content="images/blog-01-xgk-proface-sync.png">
+<meta property="og:image" content="images/03-xgk-proface-alarm.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <style>
   :root{
@@ -175,8 +175,34 @@
   <section id="posts">
     <div class="sec-head">
       <h2>글</h2>
-      <span class="count">2편</span>
+      <span class="count">3편</span>
     </div>
+
+    <article class="post-card">
+      <a class="thumb" href="posts/03-xgk-proface-alarm-count.html" aria-label="3편 읽기">
+        <img src="images/03-xgk-proface-alarm.png" alt="래더 로직과 198개의 알람 램프, HMI 화면이 연결된 개념 일러스트">
+      </a>
+      <div class="body">
+        <div class="kicker">
+          <span>LS PLC / Pro-face</span>
+          <span class="dot"></span>
+          <time datetime="2026-12-17">2026. 12. 17</time>
+        </div>
+        <h3><a href="posts/03-xgk-proface-alarm-count.html">프로페이스 ST6000 알람 198개 실시간 카운트와 GP-Pro EX 주소 표기 함정</a></h3>
+        <p>
+          GP-Pro EX에는 블록별 <b>현재 발생 중인 알람 개수</b>를 주는 시스템 변수가 없습니다.
+          XGK에서 <code>DBSUM</code>·<code>BSUM</code>·<code>SUM</code> <b>5줄 래더</b>로 198개(66×3)를 세어 <code>D210</code>~<code>D212</code>로 넘기는 방법과,
+          <code>M00110A</code>를 <code>M01100A</code>로 잘못 치기 쉬운 주소 표기 함정까지.
+        </p>
+        <div class="tags">
+          <span class="tag">#XGK</span>
+          <span class="tag">#GP-Pro EX</span>
+          <span class="tag">#알람카운트</span>
+          <span class="tag">#DBSUM</span>
+        </div>
+        <a class="read" href="posts/03-xgk-proface-alarm-count.html">3편 읽기 <span class="arrow">→</span></a>
+      </div>
+    </article>
 
     <article class="post-card">
       <a class="thumb" href="posts/02-xgk-modbus-m0100-bit-address.html" aria-label="2편 읽기">
