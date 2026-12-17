@@ -541,11 +541,12 @@ endif</code></pre>
       <li>노브 애니메이션의 워드 어드레스</li>
     </ol>
     <p>
-      예를 들어 CDU #1이면 네 곳 모두 <code>[PLC1]D00300</code>처럼 PLC 워드로 바꾸면, 손가락을 미는 대로 바로 PLC에 들어갑니다.
+      예를 들어 CDU #1이면 네 곳 모두 <code>[PLC1]D00311</code>로 바꾸고, #2는 <code>D00312</code>, #3은 <code>D00313</code>으로 맞추면
+      손가락을 미는 대로 바로 PLC에 들어갑니다.
     </p>
     <p>
       반대로 <b>테스트 중에 손가락이 스쳐서 밸브가 움직이는 게 싫다면</b> 지금처럼 <code>LS</code>에 두고
-      옆에 <b>[적용]</b> 버튼을 하나 두는 편이 안전합니다. [적용]을 누를 때만 <code>LS0100</code> → <code>D00300</code>으로 넘기게요.
+      옆에 <b>[적용]</b> 버튼을 하나 두는 편이 안전합니다. [적용]을 누를 때만 <code>LS0100</code> → <code>D00311</code>로 넘기게요.
       실시간 조정이 필요한 화면이면 바로 PLC에 물리는 쪽이 직관적입니다.
     </p>
 
@@ -907,11 +908,12 @@ endif</code></pre>
       <li>the knob animation's word address</li>
     </ol>
     <p>
-      For CDU #1, all four become something like <code>[PLC1]D00300</code>, and from then on the PLC gets it as the finger moves.
+      For CDU #1, all four become <code>[PLC1]D00311</code>, with <code>D00312</code> for #2 and <code>D00313</code> for #3,
+      and from then on the PLC gets it as the finger moves.
     </p>
     <p>
       Conversely, <b>if a stray touch moving a valve during testing is a worry</b>, keep it in <code>LS</code> as it is and add an <b>[Apply]</b> button:
-      only that button copies <code>LS0100</code> → <code>D00300</code>. On a screen that needs live adjustment, wiring straight to the PLC is the more direct choice.
+      only that button copies <code>LS0100</code> → <code>D00311</code>. On a screen that needs live adjustment, wiring straight to the PLC is the more direct choice.
     </p>
 
     <h2>8. The order to follow next time</h2>
