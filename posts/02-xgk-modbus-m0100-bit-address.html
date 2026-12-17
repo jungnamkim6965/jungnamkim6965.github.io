@@ -84,6 +84,11 @@
   .article{padding:44px 0 8px}
   .meta-line{display:flex; flex-wrap:wrap; align-items:center; gap:10px; font-size:12.5px; font-weight:700; color:var(--accent); margin-bottom:16px}
   .meta-line .dot{width:4px; height:4px; border-radius:50%; background:#c2cde3}
+  /* visitor / view counters (Abacus) */
+  .foot-l{display:flex; flex-wrap:wrap; align-items:center; gap:12px}
+  .stat{font-variant-numeric:tabular-nums; color:var(--ink-mute); font-weight:600; white-space:nowrap}
+  .stat b{font-weight:800; color:var(--ink-soft)}
+  .stat[hidden]{display:none !important}
   .meta-line .date,.meta-line .read-time{color:var(--ink-mute); font-weight:600}
   h1.title{
     margin:0 0 22px; font-size:clamp(24px,4.4vw,37px); line-height:1.34;
@@ -227,6 +232,7 @@
     <span class="date">2026. 12. 16</span>
     <span class="dot"></span>
     <span class="read-time">약 5분</span>
+    <span class="stat" data-abacus-key="post-02" data-abacus-hit="1" hidden><span data-lang="ko">· 조회 <b class="stat-n">0</b></span><span data-lang="en">· <b class="stat-n">0</b> views</span></span>
   </div>
 
   <h1 class="title">[LS PLC / Modbus] XGK-CPUSN P2P 통신 시 M1000 비트 주소 함정 해결기 (M0100으로 들어가는 이유)</h1>
@@ -398,6 +404,7 @@
     <span class="date">Dec 16, 2026</span>
     <span class="dot"></span>
     <span class="read-time">5 min read</span>
+    <span class="stat" data-abacus-key="post-02" data-abacus-hit="1" hidden><span data-lang="ko">· 조회 <b class="stat-n">0</b></span><span data-lang="en">· <b class="stat-n">0</b> views</span></span>
   </div>
 
   <h1 class="title">[LS PLC / Modbus] XGK-CPUSN P2P: why M1000 stayed all zeros (the M0100 bit-address trap)</h1>
@@ -565,7 +572,10 @@
 
 <footer class="site">
   <div class="wrap foot">
-    <span>© 2026 CDU · LS PLC · HMI <span data-lang="ko">자동화 노트</span><span data-lang="en">Automation Notes</span></span>
+    <div class="foot-l">
+      <span>© 2026 CDU · LS PLC · HMI <span data-lang="ko">자동화 노트</span><span data-lang="en">Automation Notes</span></span>
+      <span class="stat" data-abacus-key="site-visits" data-abacus-hit="1" hidden><span data-lang="ko">방문자 <b class="stat-n">0</b></span><span data-lang="en"><b class="stat-n">0</b> visits</span></span>
+    </div>
     <a href="../index.html"><span data-lang="ko">홈으로</span><span data-lang="en">Home</span></a>
   </div>
 </footer>
@@ -611,6 +621,82 @@
   var p=norm(new URLSearchParams(location.search).get('lang'));
   var cur=norm(root.getAttribute('lang'))||'ko';
   apply(p||cur,p?true:false);
+})();
+</script>
+
+<script>
+/* Abacus visitor / view counter — see https://abacus.jasoncameron.dev */
+(function(){
+  var NS='jungnamkim6965.github.io';
+  var API='https://abacus.jasoncameron.dev';
+  var TIMEOUT=4000;
+  var automated=(function(){
+    try{
+      if(navigator.webdriver) return true;
+      if(location.protocol==='file:') return true;
+      var h=(location.hostname||'').toLowerCase();
+      if(!h||h==='localhost'||h==='127.0.0.1'||h==='::1'||h==='[::1]') return true;
+    }catch(e){}
+    return false;
+  })();
+  var nodes=document.querySelectorAll('[data-abacus-key]');
+  if(!nodes.length) return;
+  var keys={}, order=[];
+  for(var i=0;i<nodes.length;i++){
+    var k=nodes[i].getAttribute('data-abacus-key');
+    var h=nodes[i].getAttribute('data-abacus-hit')==='1';
+    if(!keys[k]){ keys[k]={hit:h}; order.push(k); }
+    else if(h){ keys[k].hit=true; }
+  }
+  function sKey(k){ return k==='site-visits' ? 'abacus_hit_site' : 'abacus_hit_'+k; }
+  function hitDone(k){ try{ return sessionStorage.getItem(sKey(k))==='1'; }catch(e){ return false; } }
+  function markHit(k){ try{ sessionStorage.setItem(sKey(k),'1'); }catch(e){} }
+  function lastVal(k){
+    try{ var v=localStorage.getItem('abacus_last_'+k); if(v===null) return null; var n=parseInt(v,10); return isNaN(n)?null:n; }
+    catch(e){ return null; }
+  }
+  function saveVal(k,n){ try{ localStorage.setItem('abacus_last_'+k,String(n)); }catch(e){} }
+  function fmt(n){ try{ return Number(n).toLocaleString('en-US'); }catch(e){ return String(n); } }
+  function paint(k,n){
+    if(typeof n!=='number'||!isFinite(n)||n<0) return;
+    var els=document.querySelectorAll('[data-abacus-key="'+k+'"]');
+    for(var i=0;i<els.length;i++){
+      var ns=els[i].querySelectorAll('.stat-n');
+      for(var j=0;j<ns.length;j++){ ns[j].textContent=fmt(n); }
+      els[i].removeAttribute('hidden');
+      els[i].setAttribute('data-abacus-value',String(n));
+    }
+  }
+  function fetchCount(k,wantHit){
+    var mode=(wantHit&&!automated&&!hitDone(k))?'hit':'get';
+    var url=API+'/'+mode+'/'+encodeURIComponent(NS)+'/'+encodeURIComponent(k);
+    var ctrl=('AbortController' in window)?new AbortController():null;
+    var timer=null;
+    if(ctrl){ timer=setTimeout(function(){ ctrl.abort(); },TIMEOUT); }
+    var opts={cache:'no-store'};
+    if(ctrl){ opts.signal=ctrl.signal; }
+    return fetch(url,opts).then(function(r){
+      if(timer){ clearTimeout(timer); }
+      if(!r.ok) throw new Error('abacus '+r.status);
+      return r.json();
+    }).then(function(d){
+      if(!d||typeof d.value!=='number') throw new Error('abacus payload');
+      if(mode==='hit'){ markHit(k); }
+      saveVal(k,d.value);
+      return d.value;
+    }).catch(function(e){
+      if(timer){ clearTimeout(timer); }
+      var lv=lastVal(k);
+      if(lv!==null) return lv;
+      throw e;
+    });
+  }
+  var chain=Promise.resolve();
+  order.forEach(function(k){
+    chain=chain.then(function(){
+      return fetchCount(k,keys[k].hit).then(function(n){ paint(k,n); }).catch(function(){});
+    });
+  });
 })();
 </script>
 
