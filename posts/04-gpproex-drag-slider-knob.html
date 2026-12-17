@@ -1,0 +1,1008 @@
+<!DOCTYPE html>
+<html lang="ko" data-title-ko="[Pro-face / GP-Pro EX] GP-Pro EX에서 손가락 드래그 슬라이더와 이동 노브(Knob) 직접 만들기 (LS9235 + D-Script)" data-title-en="[Pro-face / GP-Pro EX] Building a Touch Drag Slider with a Moving Knob in GP-Pro EX (LS9235 + D-Script)" data-desc-ko="GP-Pro EX에는 기본 드래그 슬라이더 파츠가 없습니다. 터치 좌표 시스템 영역(LS9235~LS9237)을 16비트 D-Script로 읽어 0~100% 지령으로 환산하고, 바 그래프 위에 3D 메탈 노브를 이미지 배치 + 위치 이동 애니메이션으로 얹어 CDU 3대를 독립으로 움직인 방법과 32비트 설정 함정을 정리합니다." data-desc-en="GP-Pro EX has no built-in drag slider part. How to read the touch coordinate system area (LS9235~LS9237) in a 16-bit D-Script, convert it into a 0~100% command, and put a 3D metallic knob on the bar graph with Image Placement and a horizontal position animation — three independent CDU sliders, plus the 32-bit trap.">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>[Pro-face / GP-Pro EX] GP-Pro EX에서 손가락 드래그 슬라이더와 이동 노브(Knob) 직접 만들기 (LS9235 + D-Script)</title>
+<meta name="description" content="GP-Pro EX에는 기본 드래그 슬라이더 파츠가 없습니다. 터치 좌표 시스템 영역(LS9235~LS9237)을 16비트 D-Script로 읽어 0~100% 지령으로 환산하고, 바 그래프 위에 3D 메탈 노브를 이미지 배치 + 위치 이동 애니메이션으로 얹어 CDU 3대를 독립으로 움직인 방법과 32비트 설정 함정을 정리합니다.">
+<meta property="og:title" content="GP-Pro EX에서 손가락 드래그 슬라이더와 이동 노브(Knob) 직접 만들기 (LS9235 + D-Script)">
+<meta property="og:description" content="GP-Pro EX에 드래그 슬라이더 파츠는 없다 — 터치 좌표(LS9235~LS9237) + 16비트 D-Script로 3대 독립 슬라이더를 만들고, 이미지 배치 위치 이동으로 메탈 노브까지 붙인 기록.">
+<meta property="og:image" content="../images/04-gpproex-slider-knob.png">
+<script>
+  (function(){try{
+    var k=localStorage.getItem('blog_lang'), p=new URLSearchParams(location.search).get('lang');
+    var l=((p||k||'')+'').toLowerCase();
+    if(l!=='ko'&&l!=='en'){ l=((navigator.language||'ko')+'').toLowerCase().indexOf('en')===0?'en':'ko'; }
+    document.documentElement.lang=l;
+    var t=document.documentElement.getAttribute('data-title-'+l);
+    if(t){ document.title=t; }
+  }catch(e){}})();
+</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+  :root{
+    --bg:#f6f7fb;
+    --surface:#ffffff;
+    --ink:#111726;
+    --ink-soft:#4d5768;
+    --ink-mute:#7b8598;
+    --line:#e4e8f0;
+    --accent:#2058e0;
+    --accent-soft:#eaf0ff;
+    --dark:#0b1220;
+    --radius:18px;
+    --max:760px;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%; scroll-behavior:smooth}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,"Segoe UI",Roboto,"Malgun Gothic","Apple SD Gothic Neo",sans-serif;
+    line-height:1.78; letter-spacing:-0.01em;
+    -webkit-font-smoothing:antialiased;
+  }
+  a{color:inherit; text-decoration:none}
+  .wrap{max-width:var(--max); margin:0 auto; padding:0 22px}
+  .wrap.wide{max-width:1080px}
+
+  /* language switch */
+  html[lang="en"] [data-lang="ko"]{display:none !important}
+  html[lang="ko"] [data-lang="en"]{display:none !important}
+  .lang-switch{
+    display:inline-flex; align-items:center; gap:2px; padding:3px;
+    background:#fff; border:1px solid var(--line); border-radius:999px;
+    box-shadow:0 1px 2px rgba(16,24,40,.05);
+  }
+  .lang-switch button{
+    appearance:none; -webkit-appearance:none; border:0; background:transparent; color:var(--ink-mute);
+    font-family:inherit; font-size:12px; font-weight:800; letter-spacing:.03em; line-height:1;
+    padding:5px 9px; border-radius:999px; cursor:pointer;
+    transition:background .18s ease, color .18s ease;
+  }
+  .lang-switch button:hover{color:var(--accent)}
+  .lang-switch button.on{background:var(--accent); color:#fff}
+  .lang-switch button:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+
+  header.site{
+    position:sticky; top:0; z-index:20;
+    background:rgba(246,247,251,.84);
+    backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+    border-bottom:1px solid rgba(228,232,240,.9);
+  }
+  .nav{display:flex; align-items:center; justify-content:space-between; height:60px; gap:16px; max-width:1080px; margin:0 auto; padding:0 22px}
+  .brand{display:flex; align-items:center; gap:10px; font-weight:800; letter-spacing:-0.02em; font-size:15px}
+  .brand .mark{
+    width:28px; height:28px; border-radius:9px; display:grid; place-items:center;
+    background:linear-gradient(145deg,#2f6bff,#0b3bb3); color:#fff; font-size:13px; font-weight:800;
+    box-shadow:0 6px 14px rgba(32,88,224,.28);
+    flex:none;
+  }
+  .nav-right{display:flex; align-items:center; gap:10px; flex:none}
+  .back{font-size:13.5px; font-weight:700; color:var(--ink-soft); padding:7px 11px; border-radius:9px; transition:background .18s,color .18s; white-space:nowrap}
+  .back:hover{background:#fff; color:var(--accent)}
+
+  .article{padding:44px 0 8px}
+  .meta-line{display:flex; flex-wrap:wrap; align-items:center; gap:10px; font-size:12.5px; font-weight:700; color:var(--accent); margin-bottom:16px}
+  .meta-line .dot{width:4px; height:4px; border-radius:50%; background:#c2cde3}
+  .meta-line .date,.meta-line .read-time{color:var(--ink-mute); font-weight:600}
+  h1.title{
+    margin:0 0 22px; font-size:clamp(24px,4.4vw,37px); line-height:1.34;
+    letter-spacing:-0.035em; font-weight:800;
+  }
+  .summary{
+    background:var(--accent-soft); border:1px solid #d8e4ff; border-radius:14px;
+    padding:16px 18px; font-size:14.5px; color:#1c2a46; margin:0 0 30px;
+  }
+  .summary b{color:#14379a}
+
+  article main p{margin:0 0 18px; font-size:16px; color:#26303f}
+  article main b, article main strong{font-weight:700; color:#0d1424}
+  main code{
+    font-family:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;
+    font-size:.88em; background:#eef2f9; border:1px solid #e0e7f3;
+    padding:1px 6px; border-radius:6px; color:#123a91; white-space:nowrap;
+  }
+  main h2{
+    margin:44px 0 16px; font-size:20px; line-height:1.45; letter-spacing:-0.03em; font-weight:800;
+    padding-top:8px;
+  }
+  main h2::before{
+    content:""; display:block; width:34px; height:3px; border-radius:3px;
+    background:linear-gradient(90deg,#2f6bff,#8fb2ff); margin-bottom:12px;
+  }
+  main h3{margin:28px 0 12px; font-size:17px; letter-spacing:-0.02em}
+  hr{border:0; border-top:1px solid var(--line); margin:34px 0}
+  ul,ol{margin:0 0 20px; padding-left:22px; color:#26303f; font-size:15.5px}
+  li{margin:7px 0}
+  li > b{color:#0d1424}
+
+  figure{margin:26px 0; border-radius:16px; overflow:hidden; border:1px solid var(--line); background:#fff}
+  figure img{display:block; width:100%; height:auto}
+  figure.narrow{background:transparent; border:0; overflow:visible; text-align:center}
+  figure.narrow img{width:auto; max-width:100%; margin:0 auto; border:1px solid var(--line); border-radius:12px; box-shadow:0 14px 32px -26px rgba(16,24,40,.65)}
+  figure.narrow figcaption{border-top:0; background:transparent; padding:10px 2px 0}
+  figcaption{padding:11px 15px; font-size:12.5px; color:var(--ink-mute); border-top:1px solid var(--line); background:#fbfcfe}
+  /* 본문 폭을 넘어서는 스크린샷: 원본 해상도에 가깝게 크게 */
+  figure.breakout{width:min(1040px,92vw); margin-left:50%; transform:translateX(-50%)}
+  figure.breakout img{cursor:zoom-in}
+  figure.breakout figcaption{font-size:12.5px}
+  @media (max-width:1100px){ figure.breakout{width:92vw} }
+
+  .table-wrap{margin:22px 0; overflow-x:auto; border:1px solid var(--line); border-radius:14px; background:#fff}
+  table{width:100%; border-collapse:collapse; font-size:14.5px}
+  th,td{padding:11px 13px; text-align:left; border-bottom:1px solid var(--line); vertical-align:top}
+  th{background:#f7f9fd; font-size:12.5px; font-weight:800; color:#2a3550; white-space:nowrap}
+  tbody tr:last-child td{border-bottom:0}
+  td code{white-space:nowrap}
+  td.ok{color:#12603a; font-weight:700}
+  td.ng{color:#a12a2a; font-weight:700}
+  .muted{color:var(--ink-mute)}
+
+  .codeblock{
+    margin:22px 0; border-radius:14px; overflow:hidden; border:1px solid #1b2436;
+    background:#0d1422; box-shadow:0 18px 40px -28px rgba(8,15,35,.9);
+  }
+  .codeblock .bar{
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+    padding:9px 14px; background:#121a2b; border-bottom:1px solid #1e2941;
+    font-size:12px; font-weight:700; color:#9fb0cf; letter-spacing:0;
+  }
+  .codeblock .bar .dots{display:flex; gap:5px}
+  .codeblock .bar .dots i{width:9px; height:9px; border-radius:50%; background:#33415c; display:block}
+  .codeblock pre{
+    margin:0; padding:16px 16px 18px; overflow-x:auto;
+    font-family:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;
+    font-size:13px; line-height:1.75; color:#dce6f7; tab-size:2;
+  }
+  .codeblock pre::-webkit-scrollbar{height:9px}
+  .codeblock pre::-webkit-scrollbar-thumb{background:#2b3852; border-radius:8px}
+  main .codeblock code, .codeblock code{background:none; border:0; padding:0; color:inherit; white-space:pre; font-size:inherit}
+
+  .note{
+    margin:20px 0; padding:14px 16px; border-radius:12px; font-size:14.5px;
+    background:#fff8ea; border:1px solid #f3e2bd; color:#5a4a22;
+  }
+  .note b{color:#7a5a10}
+
+  .tags{display:flex; flex-wrap:wrap; gap:6px; margin:34px 0 0}
+  .tag{font-size:12.5px; font-weight:700; color:#1b46b4; background:var(--accent-soft); border:1px solid #d8e4ff; border-radius:8px; padding:5px 10px}
+
+  .pager{display:flex; justify-content:space-between; gap:12px; margin:40px 0 0; padding-top:22px; border-top:1px solid var(--line); flex-wrap:wrap}
+  .pager a{
+    display:inline-flex; align-items:center; gap:8px; font-size:14px; font-weight:700; color:var(--accent);
+    background:#fff; border:1px solid var(--line); border-radius:11px; padding:10px 14px; transition:border-color .18s,transform .18s;
+  }
+  .pager a:hover{border-color:#c7d5ef; transform:translateY(-1px)}
+
+  footer.site{margin-top:52px; padding:26px 0 46px; border-top:1px solid var(--line)}
+  .foot{display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; color:var(--ink-mute); font-size:13px}
+  .foot a{color:var(--ink-soft); font-weight:600}
+  .foot a:hover{color:var(--accent)}
+
+  @media (max-width:640px){
+    body{line-height:1.75}
+    .article{padding:28px 0 4px}
+    article main p{font-size:15.5px}
+    main h2{font-size:18px; margin-top:36px}
+    ul,ol{font-size:15px; padding-left:20px}
+    .codeblock pre{font-size:12px; padding:14px 12px}
+    .codeblock .bar{font-size:11.5px}
+    table{font-size:13.5px}
+    th,td{padding:9px 10px}
+    .nav{height:56px; gap:8px; padding:0 14px}
+    .nav-right{gap:6px}
+    .lang-switch{padding:2px}
+    .lang-switch button{padding:5px 7px; font-size:11px}
+    .back{padding:6px 7px; font-size:12.5px}
+  }
+  @media (max-width:460px){
+    .brand .word{display:none}
+  }
+</style>
+</head>
+<body>
+
+<header class="site">
+  <div class="nav">
+    <a class="brand" href="../index.html">
+      <span class="mark">JN</span>
+      <span class="word">CDU · LS PLC · HMI <span data-lang="ko">자동화 노트</span><span data-lang="en">Automation Notes</span></span>
+    </a>
+    <div class="nav-right">
+      <span class="lang-switch" role="group" aria-label="Language / 언어">
+        <button type="button" data-set-lang="ko" aria-pressed="true" lang="ko">KO</button>
+        <button type="button" data-set-lang="en" aria-pressed="false" lang="en">EN</button>
+      </span>
+      <a class="back" href="../index.html"><span data-lang="ko">← 목록으로</span><span data-lang="en">← All posts</span></a>
+    </div>
+  </div>
+</header>
+
+<main class="wrap article">
+
+<div data-lang="ko">
+  <div class="meta-line">
+    <span>Pro-face / GP-Pro EX</span>
+    <span class="dot"></span>
+    <span class="date">2026. 12. 17</span>
+    <span class="dot"></span>
+    <span class="read-time">약 8분</span>
+  </div>
+
+  <h1 class="title">[Pro-face / GP-Pro EX] GP-Pro EX에서 손가락 드래그 슬라이더와 이동 노브(Knob) 직접 만들기 (LS9235 + D-Script)</h1>
+
+  <div class="summary">
+    <b>한 줄 요약</b> — GP-Pro EX 기본 파츠에는 <b>드래그 슬라이더가 없습니다</b>.
+    터치 좌표 시스템 영역 <b><code>LS9235</code>~<code>LS9237</code></b>을 <b>16비트 D-Script</b>로 읽어 <code>0~100%</code> 지령으로 환산하고,
+    바 그래프 위에 <b>3D 메탈 노브</b>를 <b>이미지 배치 + 위치 이동 애니메이션</b>으로 얹어 <b>CDU 3대를 각각 독립</b>으로 움직였습니다.
+    그리고 <b><code>32 비트</code> 설정 하나</b> 때문에 화면이 아무 반응도 하지 않던 이야기까지.
+  </div>
+
+  <main>
+
+    <p>
+      프로페이스 <b>PFXST6600WADE</b>(1024×600) 화면에 CDU 3대분 밸브 개도 지령을 올려야 했습니다.
+      요구는 명확했습니다. <b>0~100% 지령 값을 손가락으로 좌우로 밀어서 넣는 것.</b>
+      세 대가 서로 다른 값을 가지니 슬라이더도 <b>3개가 따로</b> 움직여야 하고요.
+    </p>
+    <p>
+      막상 파츠 목록을 뒤져 보니 <b>드래그 슬라이더가 없습니다.</b> 스마트폰 앱을 만들던 감각으로는 당연히 있을 것 같은 파츠인데,
+      GP-Pro EX에는 그런 게 없습니다. 결국 터치 좌표와 스크립트로 <b>직접 만드는 쪽</b>으로 갔고,
+      만들고 나니 손가락을 어디에 대야 하는지 보이지 않아서 <b>노브(knob)까지</b> 붙였습니다.
+    </p>
+
+    <figure>
+      <img src="../images/04-gpproex-slider-knob.png" alt="세 개의 가로 슬라이더 바와 각각 다른 위치에 놓인 메탈 원형 노브가 있는 HMI 화면 개념 일러스트">
+      <figcaption>바 그래프만으로는 손가락을 댈 자리가 안 보입니다. 노브가 붙는 순간 비로소 슬라이더가 됩니다.</figcaption>
+    </figure>
+
+    <hr>
+
+    <h2>1. 문제 상황 — 슬라이더 파츠가 없다</h2>
+    <p>
+      GP-Pro EX에서 값을 손가락으로 조정하는 기본 파츠는 대개 <b>바 그래프</b>나 <b>스위치</b> 조합입니다.
+      바 그래프는 값을 <b>보여 주는</b> 파츠이고, 스위치는 <b>누르는</b> 파츠죠. 그 사이에 있는 “끌어서 정하는” 파츠가 비어 있습니다.
+    </p>
+    <p>
+      방법을 두 가지로 좁혔습니다.
+    </p>
+    <ul>
+      <li><b>바 그래프 위에 투명한 워드 스위치를 여러 개 나란히 겹치기</b> — 스크립트가 필요 없지만 5%나 10% 간격으로 밖에 못 놓습니다.
+        <code>0~100%</code>를 1% 단위로 하려면 스위치가 100개, 화면이 파츠로 꽉 찹니다.</li>
+      <li><b>D-Script로 터치 좌표를 직접 읽어 환산하기</b> — 스크립트는 필요하지만 <b>1% 단위</b>로 부드럽게 밀립니다.</li>
+    </ul>
+    <p>
+      두 번째를 골랐습니다. 손가락이 지나간 자리 좌표를 그대로 비례식에 넣으면 되니, 이론은 단순합니다.
+      문제는 그 단순한 이론을 GP-Pro EX가 받아들이게 만드는 일이었습니다.
+    </p>
+
+    <h2>2. 먼저 켜야 할 것 — 슬라이드 동작과 터치 좌표 영역</h2>
+
+    <h3>슬라이드 동작(Slide Action)을 유효로</h3>
+    <p>
+      <code>시스템 설정 → 본체 설정 → 조작 설정</code>에서 <b><code>슬라이드 동작(Slide Action)</code> = <code>유효(Enable Sliding)</code></b>로 켭니다.
+      이걸 안 켜면 손가락이 파츠 영역을 <b>1~2px만 벗어나도 터치가 끊깁니다.</b>
+      드래그라는 동작 자체가 “영역 안에서 시작해서 밖으로 나가는” 동작이라, 이 설정이 꺼져 있으면 밀다가 손가락이 조금만 흔들려도 값이 멈춥니다.
+    </p>
+    <p>
+      특히 <b>바 높이가 15px</b>로 얇은 경우에는 거의 확실하게 걸립니다. 15px 짜리 띠 위를 일직선으로 긋기는 생각보다 어렵습니다.
+    </p>
+
+    <h3>터치 좌표는 시스템 영역이 이미 갖고 있다</h3>
+    <p>
+      패널은 손가락이 닿은 상태와 좌표를 <b>자동으로</b> 시스템 영역에 써 둡니다.
+    </p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>시스템 영역</th><th>내용</th><th>값</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>LS9235</code></td><td>터치 상태</td><td><code>0</code> = 누름, <code>1</code> = 뗌</td></tr>
+          <tr><td><code>LS9236</code></td><td>터치 X 좌표</td><td>화면 픽셀 좌표</td></tr>
+          <tr><td><code>LS9237</code></td><td>터치 Y 좌표</td><td>화면 픽셀 좌표</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="note">
+      <b>여기서 한 번 헛발질했습니다</b> — 바 그래프 위에 투명 스위치를 하나 올려 두고 그 스위치가 <code>LS9235</code>에 값을 쓰게 만들었더니,
+      패널이 자동으로 쓰는 값과 <b>서로 덮어써서</b> 동작이 됐다 안 됐다 했습니다.
+      <code>LS9235</code>~<code>LS9237</code>은 <b>스위치가 없어도</b> 채워지는 영역이라, 화면에는 <b>바 그래프 하나만</b> 두고 스위치는 지워야 합니다.
+    </div>
+
+    <p>
+      같은 이유로 바 그래프의 <b>모니터링 워드 어드레스</b>도 <code>LS9235</code>가 아니라 지령을 담는 워드
+      (<code>LS0100</code> 등, <b><code>16 비트 Bin</code></b>)여야 합니다. <code>LS9235</code>는 0과 1만 오가는 값이라 바가 움직이지 않습니다.
+    </p>
+
+    <h2>3. 첫 번째 함정 — D-Script 문법이 일반 C와 다르다</h2>
+    <p>
+      D-Script는 문법이 C를 닮았지만 <b>닮은 정도</b>입니다. 컴파일 오류의 행 번호가 계속 옮겨 다녀서, 하나 고치면 다음 줄에서 또 걸립니다.
+      실제로 걸렸던 것들만 적어 둡니다.
+    </p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>일반 C라면</th><th>GP-Pro EX D-Script</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>if (a &gt;= 1 &amp;&amp; b &lt;= 2)</code></td><td><code>if ((a &gt;= 1) and (b &lt;= 2))</code> — <b><code>&amp;&amp;</code> 대신 <code>and</code></b>, 비교식마다 <b>괄호 필수</b></td></tr>
+          <tr><td><code>if (x) { ... }</code></td><td>중괄호를 열었으면 <b>반드시 <code>endif</code></b> 로 닫기</td></tr>
+          <tr><td><code>x = y;</code></td><td><b>세미콜론 없음</b> — <code>x = y</code></td></tr>
+          <tr><td><code>t = (x - 100) * 100 / 300;</code></td><td><b>한 줄에 연산 하나</b> — 곱셈·나눗셈을 한 줄에 몰아 쓰면 오류</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p>
+      세 번째와 네 번째가 특히 시간을 잡아먹습니다. 익숙한 습관대로 <code>;</code>를 붙이거나 계산을 한 줄에 몰아 쓰면,
+      문법 오류가 <b>그 줄이 아니라 다른 줄</b>을 가리키는 것처럼 보이는 경우가 생깁니다.
+      계산은 임시 워드 <code>[t:0000]</code>에 한 단계씩 나눠 담는 게 결국 제일 빠릅니다.
+    </p>
+
+    <h2>4. 두 번째 함정이자 핵심 — <code>32 비트</code> 설정</h2>
+    <p>
+      스크립트가 문법 오류 없이 컴파일을 통과했는데, 화면을 눌러도 <b>아무 변화가 없었습니다.</b>
+      스크립트가 안 도는 것도 아니고, 값을 못 읽는 것도 아닌데 조건문이 한 번도 참이 되지 않는 상태였습니다.
+    </p>
+    <p>
+      원인은 D-Script 편집기 위쪽의 <b><code>비트 길이</code></b> 설정이었습니다. <code>32 비트</code>로 두면
+      <code>[w:[#INTERNAL]LS9235]</code>를 읽을 때 <b><code>LS9235</code> 한 워드가 아니라 <code>LS9235</code> + <code>LS9236</code> 두 워드를 합쳐서</b> 읽습니다.
+    </p>
+    <p>
+      <code>LS9235</code>가 <code>0</code>(누름)이고 <code>LS9236</code>이 X좌표 <code>250</code>이라면,
+      읽히는 값은 <code>0</code>이 아니라 <code>250</code> 쪽이 섞인 큰 수가 됩니다. 그러니 <code>== 0</code>은 <b>절대 참이 될 수 없습니다.</b>
+      손가락을 아무리 눌러도 스크립트는 “안 눌렸다”고 판단하고 지나갑니다.
+    </p>
+
+    <div class="note">
+      <b>해결</b> — <code>비트 길이</code>를 <b><code>16 비트</code></b>, <b><code>부호 +/-</code></b> 체크로 둡니다.
+      <code>LS9235</code>는 0과 1만 오가는 한 워드짜리 값이니 16비트가 맞습니다.
+    </div>
+
+    <h3>16비트로 내리면 생기는 반대쪽 문제</h3>
+    <p>
+      16비트로 바꾸면 이번에는 <b>곱셈에서 넘칠 수</b> 있습니다. 16비트 부호 있는 정수의 최대값은 <code>32,767</code>인데,
+      <code>(X - 시작X) * 100</code>처럼 <b>곱하기를 먼저</b> 하면 중간값이 이 범위를 넘기 쉽습니다.
+    </p>
+    <p>
+      그래서 <b>나누기를 먼저</b> 합니다. 바 폭이 <code>302px</code>, 노브가 실제로 움직이는 거리가 <code>300px</code>이라
+      <code>300 ÷ 3 = 100</code> — <b><code>/ 3</code> 한 번이면 정확히 0~100 스케일</b>이 됩니다.
+      나머지는 <code>0</code> 아래와 <code>100</code> 위를 잘라 주는 클램핑으로 처리합니다.
+    </p>
+
+    <h2>5. 최종 D-Script — 3대 독립 슬라이더</h2>
+    <p>
+      화면에서 바 그래프 3개의 실제 좌표를 먼저 확정했습니다.
+    </p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>슬라이더</th><th>바 좌표 (X / Y)</th><th>폭 · 높이</th><th>지령 워드</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>CDU #1</td><td><code>X: 100</code> · <code>Y: 503</code></td><td><code>W: 302</code> · <code>H: 15</code></td><td><code>LS0100</code></td></tr>
+          <tr><td>CDU #2</td><td><code>X: 494</code> · <code>Y: 503</code></td><td><code>W: 302</code> · <code>H: 15</code></td><td><code>LS0101</code></td></tr>
+          <tr><td>CDU #3</td><td><code>X: 890</code> · <code>Y: 503</code></td><td><code>W: 302</code> · <code>H: 15</code></td><td><code>LS0102</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p>
+      여기서 판정 범위를 어떻게 잡느냐가 실사용감을 결정합니다.
+    </p>
+    <ul>
+      <li><b>Y는 <code>485~535</code></b> — 바 높이가 15px뿐이라 위아래로 여유를 크게 줬습니다. 슬라이더를 잡는 손가락은 띠 위에 정확히 올라오지 않습니다.</li>
+      <li><b>X는 양끝 <code>15px</code>씩 여유</b> — <code>0%</code>와 <code>100%</code>가 시원하게 찍히도록. 여유가 없으면 <code>1%</code>나 <code>99%</code>에서 자꾸 걸립니다.</li>
+    </ul>
+    <p>
+      그래서 나온 X 판정 범위는 <code>85~417</code>, <code>479~811</code>, <code>875~1207</code>입니다.
+      세 대 모두 Y가 같아서, <b>화면 D-Script 하나(<code>B0105:00000</code>)</b>에서 Y를 한 번만 확인하고 X 구간으로 세 대를 나눠 처리합니다.
+    </p>
+
+    <div class="codeblock">
+      <div class="bar">
+        <span>화면 D-Script · B0105:00000 · 16 비트 / 부호 +/-</span>
+        <span class="dots"><i></i><i></i><i></i></span>
+      </div>
+<pre><code>if ([w:[#INTERNAL]LS9235] == 0)
+{
+    if (([w:[#INTERNAL]LS9237] &gt;= 485) and ([w:[#INTERNAL]LS9237] &lt;= 535))
+    {
+        if (([w:[#INTERNAL]LS9236] &gt;= 85) and ([w:[#INTERNAL]LS9236] &lt;= 417))
+        {
+            [t:0000] = [w:[#INTERNAL]LS9236] - 100
+            [t:0000] = [t:0000] / 3
+            if ([t:0000] &lt; 0)
+            {
+                [t:0000] = 0
+            }
+            endif
+            if ([t:0000] &gt; 100)
+            {
+                [t:0000] = 100
+            }
+            endif
+            [w:[#INTERNAL]LS0100] = [t:0000]
+        }
+        endif
+        if (([w:[#INTERNAL]LS9236] &gt;= 479) and ([w:[#INTERNAL]LS9236] &lt;= 811))
+        {
+            [t:0000] = [w:[#INTERNAL]LS9236] - 494
+            [t:0000] = [t:0000] / 3
+            if ([t:0000] &lt; 0)
+            {
+                [t:0000] = 0
+            }
+            endif
+            if ([t:0000] &gt; 100)
+            {
+                [t:0000] = 100
+            }
+            endif
+            [w:[#INTERNAL]LS0101] = [t:0000]
+        }
+        endif
+        if (([w:[#INTERNAL]LS9236] &gt;= 875) and ([w:[#INTERNAL]LS9236] &lt;= 1207))
+        {
+            [t:0000] = [w:[#INTERNAL]LS9236] - 890
+            [t:0000] = [t:0000] / 3
+            if ([t:0000] &lt; 0)
+            {
+                [t:0000] = 0
+            }
+            endif
+            if ([t:0000] &gt; 100)
+            {
+                [t:0000] = 100
+            }
+            endif
+            [w:[#INTERNAL]LS0102] = [t:0000]
+        }
+        endif
+    }
+    endif
+}
+endif</code></pre>
+    </div>
+
+    <p>
+      바 그래프 3개의 모니터링 어드레스를 <code>LS0100</code>·<code>LS0101</code>·<code>LS0102</code>(전부 <b><code>16 비트 Bin</code></b>)로 맞추고,
+      옆의 수치표시기도 같은 워드에 물리면 <b>바와 숫자가 같이</b> 움직입니다.
+    </p>
+    <p>
+      같은 코드를 세 벌로 나누지 않은 이유는 단순합니다. 트리거가 <b>주기 실행</b>이라 Y 확인을 세 번 반복할 이유가 없고,
+      나중에 Y 좌표나 여유 폭을 고칠 때 <b>한 곳만</b> 고치면 되기 때문입니다.
+    </p>
+
+    <h2>6. 노브 달기 — 스위치가 아니라 <code>이미지 배치</code></h2>
+    <p>
+      여기까지 하면 값은 잘 들어갑니다. 그런데 화면을 보면 <b>어디를 눌러야 하는지</b>가 보이지 않습니다.
+      15px 짜리 선 위에 손가락을 정확히 대야 한다는 건 현장에서 무리한 요구입니다. 그래서 <b>손잡이(노브)</b>를 달았습니다.
+    </p>
+
+    <h3>스위치 파츠로는 안 된다</h3>
+    <p>
+      버튼 모양 파츠를 좌우로 움직이게 하고 싶었지만, GP-Pro EX에서 <b>스위치·램프 파츠는 위치 이동 애니메이션을 지원하지 않습니다</b>
+      (있어도 표시/숨김 정도입니다). 대신 <b><code>그리기 → 이미지 배치(Image Placement)</code></b>로 올린 이미지는
+      <b>위치 이동 애니메이션</b>을 걸 수 있습니다.
+    </p>
+    <p>
+      그래서 <b>32×32 투명 PNG</b>로 입체 메탈 버튼 이미지를 하나 만들어 올렸습니다.
+      배경을 투명으로 빼야 바 그래프 위에 자연스럽게 얹히고, 크기는 노브 지름이 <b>32px</b>이라 바 높이 15px보다 커서 위아래로 살짝 튀어나옵니다.
+      이 <b>튀어나온 부분</b>이 오히려 손가락이 걸리는 자리가 되어 줍니다.
+    </p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>애니메이션 설정</th><th>값</th><th>비고</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>종류</td><td><b>위치 → 수평</b></td><td></td></tr>
+          <tr><td>워드 어드레스</td><td><code>LS0100</code> / <code>LS0101</code> / <code>LS0102</code></td><td><code>16 비트 Bin</code>, 바 그래프와 같은 워드</td></tr>
+          <tr><td>소스 범위</td><td><code>0</code> ~ <code>100</code></td><td>지령 %</td></tr>
+          <tr><td><b>위치 범위</b></td><td><b><code>0</code> ~ <code>300</code></b></td><td><b>px</b> — 여기가 함정</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="note">
+      <b>여기서 한 번 더 걸립니다</b> — 위치 범위의 끝을 <code>100</code>으로 두면 노브가 <b>바의 1/3 지점까지만 가고 멈춥니다.</b>
+      소스 범위는 <code>0~100</code>(%)이지만 위치 범위는 <b>픽셀</b>이라 <code>0~300</code>이어야 합니다.
+      값이 100이면 노브가 100px만 이동하고, 남은 200px은 빈 채로 파란 바만 앞서 나갑니다.
+    </div>
+
+    <p>
+      배치는 바 시작점 <code>X: 100</code>에서 노브 반지름 16px을 뺀 <b><code>X: 84, Y: 494</code></b>가 CDU #1의 0% 위치입니다.
+      같은 방식으로 CDU #2는 <code>X: 478</code>, CDU #3은 <code>X: 874</code>에 놓고 어드레스만 바꾸면 끝입니다.
+    </p>
+
+    <figure class="breakout">
+      <a href="../images/04-gpproex-slider-demo.jpg" target="_blank" rel="noopener">
+        <img src="../images/04-gpproex-slider-demo.jpg" alt="CDU 1~3 화면에서 지령 51%, 27%, 76%에 맞춰 메탈 노브가 각각 다른 위치에 걸려 있는 실제 패널 캡처">
+      </a>
+      <figcaption>지령 <b>51% · 27% · 76%</b> — 노브 위치와 위쪽 수치가 정확히 같은 자리에 있습니다. 세 대가 서로 간섭하지 않고 각자 움직입니다. <span class="muted">(클릭하면 원본 크기로 열립니다)</span></figcaption>
+    </figure>
+
+    <h2>7. 실제 PLC 지령 워드로 넘기기</h2>
+    <p>
+      여기까지는 지령을 <b>내부 워드 <code>LS0100</code>~<code>LS0102</code></b>에 담았습니다. 실제 밸브로 내보내려면 이걸 PLC 워드로 바꿉니다.
+      <b>네 군데</b>를 같이 바꿔야 합니다 — 하나만 빠져도 화면과 값이 따로 놉니다.
+    </p>
+    <ol>
+      <li>D-Script의 대입 대상 <code>[w:[#INTERNAL]LS0100]</code></li>
+      <li>바 그래프의 모니터링 워드 어드레스</li>
+      <li>수치표시기(지령 %)의 어드레스</li>
+      <li>노브 애니메이션의 워드 어드레스</li>
+    </ol>
+    <p>
+      예를 들어 CDU #1이면 네 곳 모두 <code>[PLC1]D00300</code>처럼 PLC 워드로 바꾸면, 손가락을 미는 대로 바로 PLC에 들어갑니다.
+    </p>
+    <p>
+      반대로 <b>테스트 중에 손가락이 스쳐서 밸브가 움직이는 게 싫다면</b> 지금처럼 <code>LS</code>에 두고
+      옆에 <b>[적용]</b> 버튼을 하나 두는 편이 안전합니다. [적용]을 누를 때만 <code>LS0100</code> → <code>D00300</code>으로 넘기게요.
+      실시간 조정이 필요한 화면이면 바로 PLC에 물리는 쪽이 직관적입니다.
+    </p>
+
+    <h2>8. 다시 만나면 이 순서로</h2>
+    <ol>
+      <li><code>시스템 설정 → 조작 설정</code>에서 <b>슬라이드 동작 유효</b>를 먼저 켜기 — 이거 하나로 “중간에 끊긴다”의 절반이 사라집니다</li>
+      <li>바 그래프 위의 <b>투명 스위치는 지우기</b>, 터치 좌표는 <code>LS9235</code>~<code>LS9237</code>을 그냥 읽기</li>
+      <li>D-Script 상단은 <b><code>16 비트</code> + <code>부호 +/-</code></b> — <code>32 비트</code>는 <code>LS9235</code>와 <code>LS9236</code>을 붙여 읽습니다</li>
+      <li><code>and</code> · <code>endif</code> · 세미콜론 없음 · <b>한 줄에 연산 하나</b></li>
+      <li>환산은 <b>나누기 먼저</b>(<code>/ 3</code>), 그다음 <code>0~100</code> 클램핑</li>
+      <li>Y 판정은 <b>넉넉하게</b>, X 판정은 <b>양끝 여유</b>를 두고</li>
+      <li>노브는 <b>이미지 배치 + 위치 이동</b>, 위치 범위는 <b><code>0~300px</code></b></li>
+    </ol>
+    <p>
+      기성품 HMI 파츠에 없는 동작이라도, <b>이미 있는 시스템 영역(터치 좌표)과 화면 스크립트</b>만 있으면 대부분 흉내낼 수 있습니다.
+      스크립트가 안 도는 것처럼 보일 때는 코드보다 <b>위쪽 설정 한 줄</b>을 먼저 의심하시길.
+    </p>
+
+    <div class="tags">
+      <span class="tag">#Pro-face</span>
+      <span class="tag">#GPProEX</span>
+      <span class="tag">#DScript</span>
+      <span class="tag">#LS9235</span>
+      <span class="tag">#슬라이더</span>
+      <span class="tag">#노브</span>
+      <span class="tag">#이미지배치</span>
+      <span class="tag">#애니메이션</span>
+      <span class="tag">#ST6000</span>
+      <span class="tag">#HMI</span>
+      <span class="tag">#CDU</span>
+    </div>
+
+    <div class="pager">
+      <a href="03-xgk-proface-alarm-count.html">← 3편 · 알람 198개 카운트</a>
+      <a href="../index.html">글 목록 →</a>
+    </div>
+
+  </main>
+</div>
+
+<div data-lang="en">
+  <div class="meta-line">
+    <span>Pro-face / GP-Pro EX</span>
+    <span class="dot"></span>
+    <span class="date">Dec 17, 2026</span>
+    <span class="dot"></span>
+    <span class="read-time">8 min read</span>
+  </div>
+
+  <h1 class="title">[Pro-face / GP-Pro EX] Building a Touch Drag Slider with a Moving Knob in GP-Pro EX (LS9235 + D-Script)</h1>
+
+  <div class="summary">
+    <b>In one line</b> — GP-Pro EX has <b>no drag slider part</b>.
+    Read the touch coordinate system area <b><code>LS9235</code>~<code>LS9237</code></b> in a <b>16-bit D-Script</b> and convert it to a <code>0~100%</code> command,
+    then put a <b>3D metallic knob</b> on the bar graph with <b>Image Placement plus a horizontal position animation</b> to drive <b>three independent CDU sliders</b>.
+    Plus the story of the screen that did nothing at all because of one <b><code>32-bit</code></b> setting.
+  </div>
+
+  <main>
+
+    <p>
+      Three CDU valve opening commands had to go on one Pro-face <b>PFXST6600WADE</b> (1024×600) screen.
+      The requirement was clear: <b>set a 0~100% command by dragging a finger left and right.</b>
+      Three units hold three different values, so the sliders have to be <b>three separate controls</b>.
+    </p>
+    <p>
+      Then I went through the parts list and found <b>no drag slider.</b> Coming from phone apps it seems like a part that must exist,
+      but GP-Pro EX does not have one. So it came down to <b>building it myself</b> out of touch coordinates and a script —
+      and once it worked, nothing on the screen showed where to put a finger, which is why the <b>knob</b> went on too.
+    </p>
+
+    <figure>
+      <img src="../images/04-gpproex-slider-knob.png" alt="Concept illustration of an HMI screen with three horizontal slider bars and a metallic round knob resting at a different position on each">
+      <figcaption>A bar graph alone gives the finger nowhere to land. The knob is what turns it into a slider.</figcaption>
+    </figure>
+
+    <hr>
+
+    <h2>1. The problem — there is no slider part</h2>
+    <p>
+      The basic GP-Pro EX parts for adjusting a value by finger are usually a <b>bar graph</b> or a combination of <b>switches</b>.
+      A bar graph <b>shows</b> a value; a switch is <b>pressed</b>. The thing in between — “drag it to set it” — is missing.
+    </p>
+    <p>
+      I narrowed it to two routes.
+    </p>
+    <ul>
+      <li><b>Stack several transparent word switches side by side over the bar graph</b> — no script needed, but they can only sit at 5% or 10% steps.
+        Doing <code>0~100%</code> at 1% steps means 100 switches and a screen packed with parts.</li>
+      <li><b>Read the touch coordinates directly in a D-Script and convert them</b> — a script is needed, but it moves smoothly in <b>1% steps</b>.</li>
+    </ul>
+    <p>
+      I took the second. Feed the coordinate the finger passed over into a proportion and the theory is simple.
+      The work was getting GP-Pro EX to accept that simple theory.
+    </p>
+
+    <h2>2. What to turn on first — sliding, and the touch coordinate area</h2>
+
+    <h3>Set Slide Action to Enable</h3>
+    <p>
+      In <code>System Settings → Display Unit Settings → Operation Settings</code>, set
+      <b><code>Slide Action</code> = <code>Enable Sliding</code></b>.
+      Leave it off and the touch <b>drops out as soon as the finger strays 1~2px outside the part.</b>
+      Dragging is by nature “start inside and leave the part”, so with this off the value freezes the moment the finger wobbles.
+    </p>
+    <p>
+      With a <b>15px tall bar</b> it is almost guaranteed. Drawing a straight line along a 15px strip is harder than it sounds.
+    </p>
+
+    <h3>The touch coordinates already exist in a system area</h3>
+    <p>
+      The panel writes the touch state and the coordinates into a system area <b>by itself</b>.
+    </p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>System area</th><th>Content</th><th>Value</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>LS9235</code></td><td>touch state</td><td><code>0</code> = pressed, <code>1</code> = released</td></tr>
+          <tr><td><code>LS9236</code></td><td>touch X coordinate</td><td>screen pixel coordinate</td></tr>
+          <tr><td><code>LS9237</code></td><td>touch Y coordinate</td><td>screen pixel coordinate</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="note">
+      <b>One wasted round here</b> — I put a transparent switch over the bar graph and had that switch write to <code>LS9235</code>.
+      It fought the value the panel writes by itself, so the thing worked, then didn't, then worked.
+      <code>LS9235</code>~<code>LS9237</code> are filled <b>with or without a switch</b>, so the screen keeps <b>only the bar graph</b> and the switch comes off.
+    </div>
+
+    <p>
+      For the same reason the bar graph's <b>monitor word address</b> must be the command word (<code>LS0100</code> and so on,
+      <b><code>16-bit Bin</code></b>), not <code>LS9235</code>. <code>LS9235</code> only ever holds 0 or 1, so the bar never moves.
+    </p>
+
+    <h2>3. The first trap — D-Script syntax is not quite C</h2>
+    <p>
+      D-Script looks like C, but only <b>looks</b>. Compile errors keep shifting line numbers, so fixing one puts the next one on another line.
+      These are only the ones that actually bit.
+    </p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>In plain C</th><th>In a GP-Pro EX D-Script</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>if (a &gt;= 1 &amp;&amp; b &lt;= 2)</code></td><td><code>if ((a &gt;= 1) and (b &lt;= 2))</code> — <b><code>and</code> instead of <code>&amp;&amp;</code></b>, with <b>parentheses on every comparison</b></td></tr>
+          <tr><td><code>if (x) { ... }</code></td><td>if a brace opens, it must be closed with <b><code>endif</code></b></td></tr>
+          <tr><td><code>x = y;</code></td><td><b>no semicolon</b> — <code>x = y</code></td></tr>
+          <tr><td><code>t = (x - 100) * 100 / 300;</code></td><td><b>one operation per line</b> — multiply and divide on one line is an error</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p>
+      The third and fourth cost the most time. Write <code>;</code> out of habit, or chain the arithmetic on one line, and the syntax error
+      can look like it points at <b>some other line</b>. Splitting the arithmetic step by step into a temp word <code>[t:0000]</code> is what finally works fastest.
+    </p>
+
+    <h2>4. The second trap, and the big one — the <code>32-bit</code> setting</h2>
+    <p>
+      The script compiled with no syntax errors, and pressing the screen changed <b>nothing</b>.
+      It was not that the script never ran, or could not read a value — the condition was simply never true.
+    </p>
+    <p>
+      The cause was the <b><code>Bit Length</code></b> setting at the top of the D-Script editor. With <code>32 bit</code> selected,
+      <code>[w:[#INTERNAL]LS9235]</code> is read as <b><code>LS9235</code> and <code>LS9236</code> combined</b>, not as the single word <code>LS9235</code>.
+    </p>
+    <p>
+      If <code>LS9235</code> is <code>0</code> (pressed) and <code>LS9236</code> holds X coordinate <code>250</code>, the value read is not <code>0</code>
+      but a large number with that <code>250</code> mixed in. So <code>== 0</code> <b>can never be true.</b> Press as hard as you like, and the script
+      decides the screen is not being touched and moves on.
+    </p>
+
+    <div class="note">
+      <b>The fix</b> — set <b><code>Bit Length</code> to <code>16 bit</code></b> and tick <b><code>Sign +/-</code></b>.
+      <code>LS9235</code> is a one-word value that only holds 0 or 1, so 16 bits is correct for it.
+    </div>
+
+    <h3>The opposite problem that 16 bits brings</h3>
+    <p>
+      Drop to 16 bits and the arithmetic can now <b>overflow</b>. A signed 16-bit integer tops out at <code>32,767</code>, and multiplying first —
+      <code>(X - startX) * 100</code> — gets near or past that easily.
+    </p>
+    <p>
+      So <b>divide first</b>. The bar is <code>302px</code> wide and the knob's actual travel is <code>300px</code>, and
+      <code>300 ÷ 3 = 100</code> — a single <b><code>/ 3</code> gives exactly the 0~100 scale</b>.
+      Clamping below <code>0</code> and above <code>100</code> handles the rest.
+    </p>
+
+    <h2>5. The final D-Script — three independent sliders</h2>
+    <p>
+      First the real coordinates of the three bar graphs on the screen were fixed.
+    </p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Slider</th><th>Bar position (X / Y)</th><th>W · H</th><th>Command word</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>CDU #1</td><td><code>X: 100</code> · <code>Y: 503</code></td><td><code>W: 302</code> · <code>H: 15</code></td><td><code>LS0100</code></td></tr>
+          <tr><td>CDU #2</td><td><code>X: 494</code> · <code>Y: 503</code></td><td><code>W: 302</code> · <code>H: 15</code></td><td><code>LS0101</code></td></tr>
+          <tr><td>CDU #3</td><td><code>X: 890</code> · <code>Y: 503</code></td><td><code>W: 302</code> · <code>H: 15</code></td><td><code>LS0102</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p>
+      How the hit range is set decides how the slider feels in the hand.
+    </p>
+    <ul>
+      <li><b>Y at <code>485~535</code></b> — the bar is only 15px tall, so the margin above and below is generous. The finger holding a slider does not land neatly on the strip.</li>
+      <li><b>15px of margin at each end in X</b> — so <code>0%</code> and <code>100%</code> land cleanly. Without it you keep stopping at <code>1%</code> or <code>99%</code>.</li>
+    </ul>
+    <p>
+      That gives X ranges of <code>85~417</code>, <code>479~811</code> and <code>875~1207</code>.
+      All three share the same Y, so <b>one screen D-Script (<code>B0105:00000</code>)</b> checks Y once and splits the three by X range.
+    </p>
+
+    <div class="codeblock">
+      <div class="bar">
+        <span>Screen D-Script · B0105:00000 · 16 bit / Sign +/-</span>
+        <span class="dots"><i></i><i></i><i></i></span>
+      </div>
+<pre><code>if ([w:[#INTERNAL]LS9235] == 0)
+{
+    if (([w:[#INTERNAL]LS9237] &gt;= 485) and ([w:[#INTERNAL]LS9237] &lt;= 535))
+    {
+        if (([w:[#INTERNAL]LS9236] &gt;= 85) and ([w:[#INTERNAL]LS9236] &lt;= 417))
+        {
+            [t:0000] = [w:[#INTERNAL]LS9236] - 100
+            [t:0000] = [t:0000] / 3
+            if ([t:0000] &lt; 0)
+            {
+                [t:0000] = 0
+            }
+            endif
+            if ([t:0000] &gt; 100)
+            {
+                [t:0000] = 100
+            }
+            endif
+            [w:[#INTERNAL]LS0100] = [t:0000]
+        }
+        endif
+        if (([w:[#INTERNAL]LS9236] &gt;= 479) and ([w:[#INTERNAL]LS9236] &lt;= 811))
+        {
+            [t:0000] = [w:[#INTERNAL]LS9236] - 494
+            [t:0000] = [t:0000] / 3
+            if ([t:0000] &lt; 0)
+            {
+                [t:0000] = 0
+            }
+            endif
+            if ([t:0000] &gt; 100)
+            {
+                [t:0000] = 100
+            }
+            endif
+            [w:[#INTERNAL]LS0101] = [t:0000]
+        }
+        endif
+        if (([w:[#INTERNAL]LS9236] &gt;= 875) and ([w:[#INTERNAL]LS9236] &lt;= 1207))
+        {
+            [t:0000] = [w:[#INTERNAL]LS9236] - 890
+            [t:0000] = [t:0000] / 3
+            if ([t:0000] &lt; 0)
+            {
+                [t:0000] = 0
+            }
+            endif
+            if ([t:0000] &gt; 100)
+            {
+                [t:0000] = 100
+            }
+            endif
+            [w:[#INTERNAL]LS0102] = [t:0000]
+        }
+        endif
+    }
+    endif
+}
+endif</code></pre>
+    </div>
+
+    <p>
+      Point the three bar graphs at <code>LS0100</code> · <code>LS0101</code> · <code>LS0102</code> (all <b><code>16-bit Bin</code></b>),
+      and wire the numeric displays next to them to the same words so <b>bar and number move together</b>.
+    </p>
+    <p>
+      The code is one script rather than three copies for a simple reason. The trigger is <b>periodic execution</b>, so there is no point checking Y three times,
+      and later, when the Y range or the end margin changes, there is <b>one place</b> to fix.
+    </p>
+
+    <h2>6. Fitting the knob — <code>Image Placement</code>, not a switch</h2>
+    <p>
+      By now the value goes in fine. But look at the screen and there is <b>no telling where to press</b>.
+      Asking someone to put a finger exactly on a 15px line is unreasonable on a shop floor. So the <b>knob</b> went on.
+    </p>
+
+    <h3>A switch part will not do it</h3>
+    <p>
+      A button-shaped part moving left and right would have been ideal, but in GP-Pro EX <b>switch and lamp parts do not support position animation</b>
+      (at most show/hide). An image brought in with <b><code>Drawing → Image Placement</code></b>, on the other hand, can take a
+      <b>position animation</b>.
+    </p>
+    <p>
+      So I made one <b>32×32 transparent PNG</b> of a 3D metallic button and placed it.
+      The background has to be transparent so it sits naturally on the bar graph, and at 32px across the knob is wider than the 15px bar, so it sticks out above and below —
+      and that <b>sticking-out part</b> turns out to be exactly where a finger catches it.
+    </p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Animation setting</th><th>Value</th><th>Note</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Type</td><td><b>Position → Horizontal</b></td><td></td></tr>
+          <tr><td>Word address</td><td><code>LS0100</code> / <code>LS0101</code> / <code>LS0102</code></td><td><code>16-bit Bin</code>, the same word as the bar graph</td></tr>
+          <tr><td>Source range</td><td><code>0</code> ~ <code>100</code></td><td>the command %</td></tr>
+          <tr><td><b>Position range</b></td><td><b><code>0</code> ~ <code>300</code></b></td><td><b>px</b> — this is the trap</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="note">
+      <b>And it caught me once more</b> — set the end of the position range to <code>100</code> and the knob <b>stops one third of the way along the bar.</b>
+      The source range is <code>0~100</code> (%), but the position range is in <b>pixels</b>, so it has to be <code>0~300</code>.
+      At a value of 100 the knob moves 100px and the blue bar runs the other 200px alone.
+    </div>
+
+    <p>
+      Placement is the bar start <code>X: 100</code> minus the 16px knob radius: <b><code>X: 84, Y: 494</code></b> is CDU #1 at 0%.
+      The same way, CDU #2 goes at <code>X: 478</code> and CDU #3 at <code>X: 874</code>, with only the address changed.
+    </p>
+
+    <figure class="breakout">
+      <a href="../images/04-gpproex-slider-demo.jpg" target="_blank" rel="noopener">
+        <img src="../images/04-gpproex-slider-demo.jpg" alt="Real panel capture of CDU 1 to 3 screens with the metallic knob sitting at 51%, 27% and 76%">
+      </a>
+      <figcaption>Commands <b>51% · 27% · 76%</b> — the knob sits exactly where the number above says. The three units move independently without touching each other. <span class="muted">(click to open full size)</span></figcaption>
+    </figure>
+
+    <h2>7. Handing it over to the real PLC command word</h2>
+    <p>
+      Up to here the command sits in <b>internal words <code>LS0100</code>~<code>LS0102</code></b>. To drive the actual valve, those become PLC words.
+      <b>Four places</b> change together — miss one and the screen and the value stop agreeing.
+    </p>
+    <ol>
+      <li>the assignment target in the D-Script, <code>[w:[#INTERNAL]LS0100]</code></li>
+      <li>the bar graph's monitor word address</li>
+      <li>the numeric display (command %) address</li>
+      <li>the knob animation's word address</li>
+    </ol>
+    <p>
+      For CDU #1, all four become something like <code>[PLC1]D00300</code>, and from then on the PLC gets it as the finger moves.
+    </p>
+    <p>
+      Conversely, <b>if a stray touch moving a valve during testing is a worry</b>, keep it in <code>LS</code> as it is and add an <b>[Apply]</b> button:
+      only that button copies <code>LS0100</code> → <code>D00300</code>. On a screen that needs live adjustment, wiring straight to the PLC is the more direct choice.
+    </p>
+
+    <h2>8. The order to follow next time</h2>
+    <ol>
+      <li>Turn on <b>Slide Action: Enable</b> in <code>System Settings → Operation Settings</code> first — that alone removes half of “it cuts out in the middle”</li>
+      <li><b>Delete the transparent switch</b> over the bar graph; read <code>LS9235</code>~<code>LS9237</code> as they are</li>
+      <li>Set the D-Script top to <b><code>16 bit</code> + <code>Sign +/-</code></b> — <code>32 bit</code> reads <code>LS9235</code> and <code>LS9236</code> glued together</li>
+      <li><code>and</code> · <code>endif</code> · no semicolons · <b>one operation per line</b></li>
+      <li>Convert by <b>dividing first</b> (<code>/ 3</code>), then clamp to <code>0~100</code></li>
+      <li>Check Y <b>generously</b>, and leave <b>margin at both ends</b> in X</li>
+      <li>Knob by <b>Image Placement + position animation</b>, position range <b><code>0~300px</code></b></li>
+    </ol>
+    <p>
+      Even something the stock HMI parts do not offer can usually be imitated with <b>a system area that already exists (the touch coordinates) and a screen script</b>.
+      When a script looks like it never runs, suspect <b>the one setting above the code</b> before the code.
+    </p>
+
+    <div class="tags">
+      <span class="tag">#Pro-face</span>
+      <span class="tag">#GPProEX</span>
+      <span class="tag">#DScript</span>
+      <span class="tag">#LS9235</span>
+      <span class="tag">#Slider</span>
+      <span class="tag">#Knob</span>
+      <span class="tag">#ImagePlacement</span>
+      <span class="tag">#Animation</span>
+      <span class="tag">#ST6000</span>
+      <span class="tag">#HMI</span>
+      <span class="tag">#CDU</span>
+    </div>
+
+    <div class="pager">
+      <a href="03-xgk-proface-alarm-count.html">← Post 3 · Counting 198 alarms</a>
+      <a href="../index.html">All posts →</a>
+    </div>
+
+  </main>
+</div>
+
+</main>
+
+<footer class="site">
+  <div class="wrap foot">
+    <span>© 2026 CDU · LS PLC · HMI <span data-lang="ko">자동화 노트</span><span data-lang="en">Automation Notes</span></span>
+    <a href="../index.html"><span data-lang="ko">홈으로</span><span data-lang="en">Home</span></a>
+  </div>
+</footer>
+
+<script>
+(function(){
+  var KEY='blog_lang';
+  var root=document.documentElement;
+  function norm(v){ v=(''+(v||'')).toLowerCase(); return (v==='ko'||v==='en')?v:null; }
+  function apply(lang,save){
+    if(lang!=='ko'&&lang!=='en') lang='ko';
+    root.setAttribute('lang',lang);
+    var t=root.getAttribute('data-title-'+lang);
+    if(t){
+      document.title=t;
+      var ot=document.querySelector('meta[property="og:title"]');
+      if(ot) ot.setAttribute('content',t);
+    }
+    var d=root.getAttribute('data-desc-'+lang);
+    if(d){
+      var m=document.querySelector('meta[name="description"]'); if(m) m.setAttribute('content',d);
+      var od=document.querySelector('meta[property="og:description"]'); if(od) od.setAttribute('content',d);
+    }
+    var btns=document.querySelectorAll('[data-set-lang]');
+    for(var i=0;i<btns.length;i++){
+      var on=btns[i].getAttribute('data-set-lang')===lang;
+      if(on){ btns[i].classList.add('on'); } else { btns[i].classList.remove('on'); }
+      btns[i].setAttribute('aria-pressed',on?'true':'false');
+    }
+    if(save){ try{ localStorage.setItem(KEY,lang); }catch(e){} }
+    try{
+      var u=new URL(location.href);
+      if(save||u.searchParams.has('lang')){
+        u.searchParams.set('lang',lang);
+        history.replaceState(null,'',u.toString());
+      }
+    }catch(e){}
+  }
+  var btns=document.querySelectorAll('[data-set-lang]');
+  for(var i=0;i<btns.length;i++){
+    btns[i].addEventListener('click',function(){ apply(this.getAttribute('data-set-lang'),true); });
+  }
+  var p=norm(new URLSearchParams(location.search).get('lang'));
+  var cur=norm(root.getAttribute('lang'))||'ko';
+  apply(p||cur,p?true:false);
+})();
+</script>
+
+</body>
+</html>
