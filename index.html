@@ -7,7 +7,7 @@
 <meta name="description" content="데이터센터 CDU, LS PLC(XGK·GLOFA), Pro-face HMI 현장에서 부딪힌 것들을 정리하는 기술 노트.">
 <meta property="og:title" content="CDU · LS PLC · HMI 자동화 노트">
 <meta property="og:description" content="데이터센터 CDU, LS PLC(XGK·GLOFA), Pro-face HMI 현장에서 부딪힌 것들을 정리하는 기술 노트.">
-<meta property="og:image" content="images/04-gpproex-slider-knob.png">
+<meta property="og:image" content="images/blog-05-xgk-multi-pid.png">
 <script>
   (function(){try{
     var k=localStorage.getItem('blog_lang'), p=new URLSearchParams(location.search).get('lang');
@@ -227,8 +227,35 @@
   <section id="posts">
     <div class="sec-head">
       <h2>글</h2>
-      <span class="count">4편</span>
+      <span class="count">5편</span>
     </div>
+
+    <article class="post-card">
+      <a class="thumb" href="posts/05-xgk-multi-pid-loops.html" aria-label="5편 읽기">
+        <img src="images/blog-05-xgk-multi-pid.png" alt="세 개의 PID 제어 루프 블록(LOOP 0, LOOP 1, LOOP 2)과 응답 곡선이 이어진 어두운 청록색 기술 일러스트">
+      </a>
+      <div class="body">
+        <div class="kicker">
+          <span>LS PLC / XGK</span>
+          <span class="dot"></span>
+          <time datetime="2026-12-18">2026. 12. 18</time>
+          <span class="stat" data-abacus-key="post-05" hidden><span data-lang="ko">· 조회 <b class="stat-n">0</b></span><span data-lang="en">· <b class="stat-n">0</b> <span class="stat-u" data-one="view" data-many="views">views</span></span></span>
+        </div>
+        <h3><a href="posts/05-xgk-multi-pid-loops.html">XGK 다중 PID 루프(0·1·2) 시운전기 — Ts=0 경보부터 32비트 MUL 침범·비충격 절환까지</a></h3>
+        <p>
+          내장 PID를 <code>PIDRUN 0</code>·<code>1</code>·<code>2</code>로 쪼개면 K 디바이스가 <b>+32워드</b>씩 밀립니다.
+          시운전 시작하자마자 뜬 <code>ALARM 0</code>·<code>4</code>·<code>5</code>의 정체, <code>EMOV</code>가 아닌 <b><code>RMOV</code></b>,
+          32비트 <code>MUL</code>이 옆 아날로그 채널을 덮어쓴 <code>19660800</code> 버그, group/Running 인터록과 정지 시 10% 복귀까지.
+        </p>
+        <div class="tags">
+          <span class="tag">#XGK</span>
+          <span class="tag">#PID</span>
+          <span class="tag">#PIDRUN</span>
+          <span class="tag">#XGF-DV8A</span>
+        </div>
+        <a class="read" href="posts/05-xgk-multi-pid-loops.html">5편 읽기 <span class="arrow">→</span></a>
+      </div>
+    </article>
 
     <article class="post-card">
       <a class="thumb" href="posts/04-gpproex-drag-slider-knob.html" aria-label="4편 읽기">
@@ -371,8 +398,35 @@
   <section id="posts-en">
     <div class="sec-head">
       <h2>Posts</h2>
-      <span class="count">4 Posts</span>
+      <span class="count">5 Posts</span>
     </div>
+
+    <article class="post-card">
+      <a class="thumb" href="posts/05-xgk-multi-pid-loops.html" aria-label="Read post 5">
+        <img src="images/blog-05-xgk-multi-pid.png" alt="Dark teal technical illustration of three PID control loop blocks labelled LOOP 0, LOOP 1 and LOOP 2 connected to a response curve">
+      </a>
+      <div class="body">
+        <div class="kicker">
+          <span>LS PLC / XGK</span>
+          <span class="dot"></span>
+          <time datetime="2026-12-18">Dec 18, 2026</time>
+          <span class="stat" data-abacus-key="post-05" hidden><span data-lang="ko">· 조회 <b class="stat-n">0</b></span><span data-lang="en">· <b class="stat-n">0</b> <span class="stat-u" data-one="view" data-many="views">views</span></span></span>
+        </div>
+        <h3><a href="posts/05-xgk-multi-pid-loops.html">XGK Multi-Loop PID (0·1·2) Commissioning — From the Ts=0 Alarm to the 32-bit MUL Overwrite and Bumpless Switching</a></h3>
+        <p>
+          Split the built-in PID into <code>PIDRUN 0</code>·<code>1</code>·<code>2</code> and the K devices shift by <b>+32 words</b> each.
+          What the <code>ALARM 0</code>·<code>4</code>·<code>5</code> at start-up really meant, <b><code>RMOV</code></b> instead of <code>EMOV</code>,
+          the 32-bit <code>MUL</code> that overwrote the next analog channel (<code>19660800</code>), and the group/Running interlock with a 10% return on stop.
+        </p>
+        <div class="tags">
+          <span class="tag">#XGK</span>
+          <span class="tag">#PID</span>
+          <span class="tag">#PIDRUN</span>
+          <span class="tag">#XGF-DV8A</span>
+        </div>
+        <a class="read" href="posts/05-xgk-multi-pid-loops.html">Read post 5 <span class="arrow">→</span></a>
+      </div>
+    </article>
 
     <article class="post-card">
       <a class="thumb" href="posts/04-gpproex-drag-slider-knob.html" aria-label="Read post 4">
