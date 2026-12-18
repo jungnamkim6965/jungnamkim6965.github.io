@@ -1,0 +1,1222 @@
+<!DOCTYPE html>
+<html lang="ko" data-title-ko="[LS PLC / XGK] XGK 다중 PID 루프(0·1·2) 시운전기 — Ts=0 경보부터 32비트 MUL 침범·비충격 절환까지" data-title-en="[LS PLC / XGK] XGK Multi-Loop PID (0·1·2) Commissioning — From the Ts=0 Alarm to the 32-bit MUL Overwrite and Bumpless Switching" data-desc-ko="XGK 내장 PID로 CDU 3대 부하조절밸브를 루프 0·1·2로 독립 제어한 시운전기. 루프마다 +32워드씩 밀리는 K 디바이스, ALARM 0·4·5의 정체, EMOV가 아닌 RMOV 실수 전송, 32비트 MUL이 옆 아날로그 채널을 덮어쓴 19660800 버그, group/Running 인터록과 정지 시 10% 복귀까지." data-desc-en="Commissioning three CDU load control valves on the XGK built-in PID as independent loops 0·1·2: K devices shifted by +32 words, what ALARM 0·4·5 really mean, RMOV instead of EMOV for real parameters, the 32-bit MUL that overwrote the next analog channel (19660800), and the group/Running interlock with a 10% return on stop.">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>[LS PLC / XGK] XGK 다중 PID 루프(0·1·2) 시운전기 — Ts=0 경보부터 32비트 MUL 침범·비충격 절환까지</title>
+<meta name="description" content="XGK 내장 PID로 CDU 3대 부하조절밸브를 루프 0·1·2로 독립 제어한 시운전기. 루프마다 +32워드씩 밀리는 K 디바이스, ALARM 0·4·5의 정체, EMOV가 아닌 RMOV 실수 전송, 32비트 MUL이 옆 아날로그 채널을 덮어쓴 19660800 버그, group/Running 인터록과 정지 시 10% 복귀까지.">
+<meta property="og:title" content="XGK 다중 PID 루프(0·1·2) 시운전기 — Ts=0 경보부터 32비트 MUL 침범·비충격 절환까지">
+<meta property="og:description" content="XGK 다중 PID 루프(0·1·2) 시운전기 — Ts=0 경보부터 32비트 MUL 침범·비충격 절환까지">
+<meta property="og:image" content="../images/blog-05-xgk-multi-pid.png">
+<script>
+  (function(){try{
+    var k=localStorage.getItem('blog_lang'), p=new URLSearchParams(location.search).get('lang');
+    var l=((p||k||'')+'').toLowerCase();
+    if(l!=='ko'&&l!=='en'){ l=((navigator.language||'ko')+'').toLowerCase().indexOf('en')===0?'en':'ko'; }
+    document.documentElement.lang=l;
+    var t=document.documentElement.getAttribute('data-title-'+l);
+    if(t){ document.title=t; }
+  }catch(e){}})();
+</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+  :root{
+    --bg:#f6f7fb;
+    --surface:#ffffff;
+    --ink:#111726;
+    --ink-soft:#4d5768;
+    --ink-mute:#7b8598;
+    --line:#e4e8f0;
+    --accent:#2058e0;
+    --accent-soft:#eaf0ff;
+    --dark:#0b1220;
+    --radius:18px;
+    --max:760px;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%; scroll-behavior:smooth}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,"Segoe UI",Roboto,"Malgun Gothic","Apple SD Gothic Neo",sans-serif;
+    line-height:1.78; letter-spacing:-0.01em;
+    -webkit-font-smoothing:antialiased;
+  }
+  a{color:inherit; text-decoration:none}
+  .wrap{max-width:var(--max); margin:0 auto; padding:0 22px}
+  .wrap.wide{max-width:1080px}
+
+  /* language switch */
+  html[lang="en"] [data-lang="ko"]{display:none !important}
+  html[lang="ko"] [data-lang="en"]{display:none !important}
+  .lang-switch{
+    display:inline-flex; align-items:center; gap:2px; padding:3px;
+    background:#fff; border:1px solid var(--line); border-radius:999px;
+    box-shadow:0 1px 2px rgba(16,24,40,.05);
+  }
+  .lang-switch button{
+    appearance:none; -webkit-appearance:none; border:0; background:transparent; color:var(--ink-mute);
+    font-family:inherit; font-size:12px; font-weight:800; letter-spacing:.03em; line-height:1;
+    padding:5px 9px; border-radius:999px; cursor:pointer;
+    transition:background .18s ease, color .18s ease;
+  }
+  .lang-switch button:hover{color:var(--accent)}
+  .lang-switch button.on{background:var(--accent); color:#fff}
+  .lang-switch button:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+
+  header.site{
+    position:sticky; top:0; z-index:20;
+    background:rgba(246,247,251,.84);
+    backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+    border-bottom:1px solid rgba(228,232,240,.9);
+  }
+  .nav{display:flex; align-items:center; justify-content:space-between; height:60px; gap:16px; max-width:1080px; margin:0 auto; padding:0 22px}
+  .brand{display:flex; align-items:center; gap:10px; font-weight:800; letter-spacing:-0.02em; font-size:15px}
+  .brand .mark{
+    width:28px; height:28px; border-radius:9px; display:grid; place-items:center;
+    background:linear-gradient(145deg,#2f6bff,#0b3bb3); color:#fff; font-size:13px; font-weight:800;
+    box-shadow:0 6px 14px rgba(32,88,224,.28);
+    flex:none;
+  }
+  .nav-right{display:flex; align-items:center; gap:10px; flex:none}
+  .back{font-size:13.5px; font-weight:700; color:var(--ink-soft); padding:7px 11px; border-radius:9px; transition:background .18s,color .18s; white-space:nowrap}
+  .back:hover{background:#fff; color:var(--accent)}
+
+  .article{padding:44px 0 8px}
+  .meta-line{display:flex; flex-wrap:wrap; align-items:center; gap:10px; font-size:12.5px; font-weight:700; color:var(--accent); margin-bottom:16px}
+  .meta-line .dot{width:4px; height:4px; border-radius:50%; background:#c2cde3}
+  /* visitor / view counters (Abacus) */
+  .foot-l{display:flex; flex-wrap:wrap; align-items:center; gap:12px}
+  .stat{font-variant-numeric:tabular-nums; color:var(--ink-mute); font-weight:600; white-space:nowrap}
+  .stat b{font-weight:800; color:var(--ink-soft)}
+  .stat[hidden]{display:none !important}
+  .meta-line .date,.meta-line .read-time{color:var(--ink-mute); font-weight:600}
+  h1.title{
+    margin:0 0 22px; font-size:clamp(24px,4.4vw,37px); line-height:1.34;
+    letter-spacing:-0.035em; font-weight:800;
+  }
+  .summary{
+    background:var(--accent-soft); border:1px solid #d8e4ff; border-radius:14px;
+    padding:16px 18px; font-size:14.5px; color:#1c2a46; margin:0 0 30px;
+  }
+  .summary b{color:#14379a}
+
+  article main p{margin:0 0 18px; font-size:16px; color:#26303f}
+  article main b, article main strong{font-weight:700; color:#0d1424}
+  main code{
+    font-family:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;
+    font-size:.88em; background:#eef2f9; border:1px solid #e0e7f3;
+    padding:1px 6px; border-radius:6px; color:#123a91; white-space:nowrap;
+  }
+  main h2{
+    margin:44px 0 16px; font-size:20px; line-height:1.45; letter-spacing:-0.03em; font-weight:800;
+    padding-top:8px;
+  }
+  main h2::before{
+    content:""; display:block; width:34px; height:3px; border-radius:3px;
+    background:linear-gradient(90deg,#2f6bff,#8fb2ff); margin-bottom:12px;
+  }
+  main h3{margin:28px 0 12px; font-size:17px; letter-spacing:-0.02em}
+  hr{border:0; border-top:1px solid var(--line); margin:34px 0}
+  ul,ol{margin:0 0 20px; padding-left:22px; color:#26303f; font-size:15.5px}
+  li{margin:7px 0}
+  li > b{color:#0d1424}
+
+  figure{margin:26px 0; border-radius:16px; overflow:hidden; border:1px solid var(--line); background:#fff}
+  figure img{display:block; width:100%; height:auto}
+  figure.narrow{background:transparent; border:0; overflow:visible; text-align:center}
+  figure.narrow img{width:auto; max-width:100%; margin:0 auto; border:1px solid var(--line); border-radius:12px; box-shadow:0 14px 32px -26px rgba(16,24,40,.65)}
+  figure.narrow figcaption{border-top:0; background:transparent; padding:10px 2px 0}
+  figcaption{padding:11px 15px; font-size:12.5px; color:var(--ink-mute); border-top:1px solid var(--line); background:#fbfcfe}
+  /* 본문 폭을 넘어서는 스크린샷: 원본 해상도에 가깝게 크게 */
+  figure.breakout{width:min(1040px,92vw); margin-left:50%; transform:translateX(-50%)}
+  figure.breakout img{cursor:zoom-in}
+  figure.breakout figcaption{font-size:12.5px}
+  @media (max-width:1100px){ figure.breakout{width:92vw} }
+
+  .table-wrap{margin:22px 0; overflow-x:auto; border:1px solid var(--line); border-radius:14px; background:#fff}
+  table{width:100%; border-collapse:collapse; font-size:14.5px}
+  th,td{padding:11px 13px; text-align:left; border-bottom:1px solid var(--line); vertical-align:top}
+  th{background:#f7f9fd; font-size:12.5px; font-weight:800; color:#2a3550; white-space:nowrap}
+  tbody tr:last-child td{border-bottom:0}
+  td code{white-space:nowrap}
+  td.ok{color:#12603a; font-weight:700}
+  td.ng{color:#a12a2a; font-weight:700}
+  .muted{color:var(--ink-mute)}
+
+  .codeblock{
+    margin:22px 0; border-radius:14px; overflow:hidden; border:1px solid #1b2436;
+    background:#0d1422; box-shadow:0 18px 40px -28px rgba(8,15,35,.9);
+  }
+  .codeblock .bar{
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+    padding:9px 14px; background:#121a2b; border-bottom:1px solid #1e2941;
+    font-size:12px; font-weight:700; color:#9fb0cf; letter-spacing:0;
+  }
+  .codeblock .bar .dots{display:flex; gap:5px}
+  .codeblock .bar .dots i{width:9px; height:9px; border-radius:50%; background:#33415c; display:block}
+  .codeblock pre{
+    margin:0; padding:16px 16px 18px; overflow-x:auto;
+    font-family:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;
+    font-size:13px; line-height:1.75; color:#dce6f7; tab-size:2;
+  }
+  .codeblock pre::-webkit-scrollbar{height:9px}
+  .codeblock pre::-webkit-scrollbar-thumb{background:#2b3852; border-radius:8px}
+  main .codeblock code, .codeblock code{background:none; border:0; padding:0; color:inherit; white-space:pre; font-size:inherit}
+
+  .note{
+    margin:20px 0; padding:14px 16px; border-radius:12px; font-size:14.5px;
+    background:#fff8ea; border:1px solid #f3e2bd; color:#5a4a22;
+  }
+  .note b{color:#7a5a10}
+
+  .tags{display:flex; flex-wrap:wrap; gap:6px; margin:34px 0 0}
+  .tag{font-size:12.5px; font-weight:700; color:#1b46b4; background:var(--accent-soft); border:1px solid #d8e4ff; border-radius:8px; padding:5px 10px}
+
+  .pager{display:flex; justify-content:space-between; gap:12px; margin:40px 0 0; padding-top:22px; border-top:1px solid var(--line); flex-wrap:wrap}
+  .pager a{
+    display:inline-flex; align-items:center; gap:8px; font-size:14px; font-weight:700; color:var(--accent);
+    background:#fff; border:1px solid var(--line); border-radius:11px; padding:10px 14px; transition:border-color .18s,transform .18s;
+  }
+  .pager a:hover{border-color:#c7d5ef; transform:translateY(-1px)}
+
+  footer.site{margin-top:52px; padding:26px 0 46px; border-top:1px solid var(--line)}
+  .foot{display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; color:var(--ink-mute); font-size:13px}
+  .foot a{color:var(--ink-soft); font-weight:600}
+  .foot a:hover{color:var(--accent)}
+
+  @media (max-width:640px){
+    body{line-height:1.75}
+    .article{padding:28px 0 4px}
+    article main p{font-size:15.5px}
+    main h2{font-size:18px; margin-top:36px}
+    ul,ol{font-size:15px; padding-left:20px}
+    .codeblock pre{font-size:12px; padding:14px 12px}
+    .codeblock .bar{font-size:11.5px}
+    table{font-size:13.5px}
+    th,td{padding:9px 10px}
+    .nav{height:56px; gap:8px; padding:0 14px}
+    .nav-right{gap:6px}
+    .lang-switch{padding:2px}
+    .lang-switch button{padding:5px 7px; font-size:11px}
+    .back{padding:6px 7px; font-size:12.5px}
+  }
+  @media (max-width:460px){
+    .brand .word{display:none}
+  }
+</style>
+</head>
+<body>
+
+<header class="site">
+  <div class="nav">
+    <a class="brand" href="../index.html">
+      <span class="mark">JN</span>
+      <span class="word">CDU · LS PLC · HMI <span data-lang="ko">자동화 노트</span><span data-lang="en">Automation Notes</span></span>
+    </a>
+    <div class="nav-right">
+      <span class="lang-switch" role="group" aria-label="Language / 언어">
+        <button type="button" data-set-lang="ko" aria-pressed="true" lang="ko">KO</button>
+        <button type="button" data-set-lang="en" aria-pressed="false" lang="en">EN</button>
+      </span>
+      <a class="back" href="../index.html"><span data-lang="ko">← 목록으로</span><span data-lang="en">← All posts</span></a>
+    </div>
+  </div>
+</header>
+
+<main class="wrap article">
+
+<div data-lang="ko">
+  <div class="meta-line">
+    <span>LS PLC / XGK</span>
+    <span class="dot"></span>
+    <span class="date">2026. 12. 18</span>
+    <span class="dot"></span>
+    <span class="read-time">약 12분</span>
+    <span class="stat" data-abacus-key="post-05" data-abacus-hit="1" hidden><span data-lang="ko">· 조회 <b class="stat-n">0</b></span><span data-lang="en">· <b class="stat-n">0</b> <span class="stat-u" data-one="view" data-many="views">views</span></span></span>
+  </div>
+
+  <h1 class="title">[LS PLC / XGK] XGK 다중 PID 루프(0·1·2) 시운전기 — Ts=0 경보부터 32비트 MUL 침범·비충격 절환까지</h1>
+
+  <div class="summary">
+    <b>한 줄 요약</b> — XGK 내장 PID로 CDU 3대 부하조절밸브를 <b>호기별 독립 루프(0·1·2)</b>로 돌린 시운전기입니다.
+    <code>PIDRUN 0 / 1 / 2</code>의 K 디바이스는 루프마다 <b>+32워드</b>씩 밀리고, 시운전 시작하자마자 뜬 빨간 경보는 고장이 아니라
+    <b><code>Ts=0</code>(ALARM 0)</b> · <b>MV하한(ALARM 5)</b> · <b>MV상한(ALARM 4)</b> 알림이었습니다.
+    실수 파라미터는 <code>EMOV</code>가 아닌 <b><code>RMOV</code></b>, 32비트 <code>MUL</code>은 중간 워드를 거쳐 16비트 <code>MOV</code>로 —
+    그리고 group/Running 인터록과 정지 시 <b>10% 복귀</b>까지.
+  </div>
+
+  <main>
+
+    <p>
+      프로젝트 마감 전날, CDU 3대의 <b>부하조절밸브</b>를 PID로 자동 제어하는 래더를 짜서 시운전까지 마쳤습니다.
+      차압 전송기 피드백(<code>XGF-AV8A</code>)을 현재값(PV)으로, 터치스크린에서 넣는 목표 차압을 설정값(SV)으로 받아
+      <code>XGF-DV8A</code>의 <code>0~10V</code> 출력으로 밸브를 여닫는 구조입니다.
+    </p>
+    <p>
+      처음에는 루프 0 하나(<code>PIDRUN 0</code>)로 3대에 같은 출력을 내보냈습니다. 그러다 호기별 제어 차압이 따로 잡히고
+      (<code>D11044</code> · <code>D12044</code> · <code>D13044</code>), 목표값만 공통(<code>D00120</code>)으로 두기로 하면서
+      <b>루프 0·1·2를 호기마다 하나씩</b> 돌리는 쪽으로 바꿨습니다. 그날 하루 동안 걸렸던 것들을 순서대로 적어 둡니다.
+    </p>
+
+    <figure>
+      <img src="../images/blog-05-xgk-multi-pid.png" alt="세 개의 PID 제어 루프 블록(LOOP 0, LOOP 1, LOOP 2)과 응답 곡선이 이어진 어두운 청록색 기술 일러스트">
+      <figcaption>루프를 셋으로 쪼개도 게인(<code>Kp</code> · <code>Ti</code> · <code>Td</code>)은 같은 값에서 출발합니다. 문제는 루프마다 <b>+32워드씩 밀리는 K 주소</b>와 각자 따로 들어야 하는 <code>Ts</code>였습니다.</figcaption>
+    </figure>
+
+    <hr>
+
+    <h2>1. 루프 0·1·2 독립 PID — K 디바이스는 +32워드씩</h2>
+    <p>
+      XGK의 내장 PID는 <code>PIDRUN n</code> 명령어로 n번 루프를 돌립니다. 루프마다 <b>K 디바이스 영역이 32워드씩</b> 떨어져 있어서,
+      루프 번호가 하나 올라가면 SV · PV · MV 주소도 전부 <b>+32</b>씩 밀립니다.
+    </p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>루프</th><th>담당</th><th>SV (목표값)</th><th>PV (현재값)</th><th>MV (조작량)</th><th>K 영역</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><b>루프 0</b></td><td>CDU #1</td><td><code>K1024</code></td><td><code>K1038</code></td><td><code>K1040</code></td><td><code>K1024~K1040</code></td></tr>
+          <tr><td><b>루프 1</b></td><td>CDU #2</td><td><code>K1056</code></td><td><code>K1070</code></td><td><code>K1072</code></td><td><code>K1056~K1072</code></td></tr>
+          <tr><td><b>루프 2</b></td><td>CDU #3</td><td><code>K1088</code></td><td><code>K1102</code></td><td><code>K1104</code></td><td><code>K1088~K1104</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p>
+      PV는 <code>0.01 bar</code> 단위(예: <code>1.23 bar = 123</code>), SV는 HMI에서 소수점 2자리로 받는 <code>D00120</code> 하나를 세 루프가 같이 씁니다.
+      호기별 PV만 <code>D11044</code> · <code>D12044</code> · <code>D13044</code>로 갈라 주면 됩니다.
+    </p>
+
+    <div class="codeblock">
+      <div class="bar">
+        <span>PLC_ANALOG · PV/SV 입력 + PIDRUN 0·1·2</span>
+        <span class="dots"><i></i><i></i><i></i></span>
+      </div>
+<pre><code>──[ F00099 ]──┬──[ MOV  D11044  K1038 ]   (루프 0 PV ← CDU #1 제어 차압)
+              ├──[ MOV  D00120  K1024 ]   (루프 0 SV ← HMI 공통 SP)
+              ├──[ MOV  D12044  K1070 ]   (루프 1 PV ← CDU #2 제어 차압)
+              ├──[ MOV  D00120  K1056 ]   (루프 1 SV ← 공통 SP)
+              ├──[ MOV  D13044  K1102 ]   (루프 2 PV ← CDU #3 제어 차압)
+              └──[ MOV  D00120  K1088 ]   (루프 2 SV ← 공통 SP)
+
+──[ M00401 ]──────────[ PIDRUN  0 ]        (CDU #1 자동)
+──[ M00411 ]──────────[ PIDRUN  1 ]        (CDU #2 자동)
+──[ M00421 ]──────────[ PIDRUN  2 ]        (CDU #3 자동)</code></pre>
+    </div>
+
+    <p>
+      PID 모니터에는 창이 세 개(<code>루프0_00</code> · <code>루프0_01</code> · <code>루프0_02</code>) 뜹니다. 하나만 돌릴 때는 <code>K1038</code> · <code>K1024</code> · <code>K1040</code>만
+      신경 쓰면 되지만, 셋을 다 돌리면 <b>각 루프의 K 주소와 <code>Ts</code>를 따로</b> 챙겨야 합니다. 바로 그 <code>Ts</code>에서 첫 경보가 났습니다.
+    </p>
+
+    <h2>2. 시운전 첫 화면 — 빨간 경보의 정체 (ALARM 0 · 4 · 5)</h2>
+    <p>
+      루프 0을 띄우자마자 빨간 <code>경보 [더블클릭]</code> 칸이 켜졌습니다. 고장 에러가 아니라 <b>설정 · 한계 알림</b>이었습니다.
+      빨간 칸을 더블클릭하면 정확한 비트 번호가 뜹니다.
+    </p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>표시</th><th>원인</th><th>확인 · 조치</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><b><code>ALARM 0</code></b></td><td>제어주기 <code>Ts = 0</code></td><td>XGK <code>Ts</code> 단위는 <code>0.1ms</code>. <code>1000</code>(100ms) 입력 후 <b><code>PLC 쓰기</code></b></td></tr>
+          <tr><td><b><code>ALARM 4</code></b></td><td><code>MV</code>가 <b>MV상한(10000)</b>에 도달</td><td>출력이 100%까지 열린 상태 — 고장 아님. PV가 SV 근처로 오면 내려가며 꺼짐</td></tr>
+          <tr><td><b><code>ALARM 5</code></b></td><td><code>MV</code>가 <b>MV하한(1000)</b>에 걸림</td><td>최소 개도 10% 제한. <code>PV &gt; SV</code> + 정동작이면 내려가서 걸림</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p>
+      <code>루프0_00</code>에서 <code>Ts</code>에 <code>1000</code>을 넣고 <code>PLC 쓰기</code>를 누르자 곧바로 <b><code>경보없음</code></b>으로 바뀌었습니다.
+      그런데 <code>루프0_01</code> · <code>루프0_02</code>를 열어 보니 <b>루프 2만 <code>Ts</code>가 아직 <code>0</code></b>이었습니다.
+      루프마다 <code>Ts</code>가 따로(<code>K1025</code> · <code>K1057</code> · <code>K1089</code>)라 <b>세 루프 모두 <code>1000</code></b>을 넣어야 합니다.
+    </p>
+    <p>
+      두 번째 빨간 경보는 <b>하한 알림</b>이었습니다. 시뮬레이터에서 <code>PV 100</code> · <code>SV 30</code>을 넣었더니
+      오차(<code>EV</code>)가 <code>-70</code>이 되고, 정동작이라 <code>MV</code>가 <code>MV하한(1000)</code>까지 내려가 멈추면서 <b><code>ALARM 5</code></b>가 떴습니다.
+      <code>SV</code>를 <code>150</code>으로 올리자 <code>EV +70</code> → <code>MV 5599</code>(56%)로 올라오고 경보도 사라졌습니다.
+    </p>
+    <p>
+      반대쪽 <b><code>ALARM 4</code></b>는 CDU #3 시뮬레이터에서 나왔습니다. <code>PV 40</code>이 <code>SV 150</code> 쪽으로 올라오지 않으니
+      <code>MV</code>가 <code>MV상한(10000)</code>까지 끝까지 열려서 뜬 <b>상한 알림</b>이었습니다. 고장이 아니라 “출력이 한계까지 갔다”는 표시이고,
+      실제 현장에서 차압이 <code>SV</code> 근처로 따라오면 <code>MV</code>가 내려가면서 꺼집니다.
+    </p>
+
+    <div class="note">
+      <b>정동작 · 역동작부터 확인</b> — <code>PV &gt; SV</code>일 때 밸브를 <b>닫아야</b> 차압이 오르는 구조면 지금 <b>정동작</b>이 맞고,
+      <b>열어야</b> 차압이 빠지는 구조면 <code>K10040</code>(역동작)을 켜야 합니다. 방향이 반대로 되어 있으면 <code>MV</code>가 한쪽 한계에 붙어
+      <code>ALARM 4</code> · <code>ALARM 5</code>가 계속 뜹니다.
+    </div>
+
+    <div class="note">
+      <b>같은 날 곁다리로 잡은 것</b> — <code>XGF-AV8A</code> 입력 설정에서 <b>채널 0만 입력 데이터 타입이 <code>0~16000</code></b>이고
+      채널 1·2는 <code>0~10000(%)</code>이었습니다. 같은 <code>0~10V</code> 신호인데 채널 0만 60%로 읽히는 스케일이라(10000 ÷ 16000 = 0.625),
+      세 채널 모두 <code>0~10000(%)</code>로 통일하고 파라미터를 썼습니다. 채널 하나만 설정이 다르면 <b>그 호기 PV만</b> 이상하게 움직입니다.
+    </div>
+
+    <h2>3. 32비트 <code>MUL</code>이 옆 아날로그 채널을 덮어쓴 버그 (<code>19660800</code>)</h2>
+    <p>
+      수동 지령 <code>D00311</code>(0~100%)을 AO 출력 <code>U04.03</code>(0~10000)으로 환산하는 줄입니다.
+      <code>MUL D000311 100 U04.03</code> 한 줄이면 끝날 것 같지만, XGK의 <code>MUL</code>은 결과를 <b>32비트(2워드)</b>로 씁니다.
+      하위 워드는 <code>U04.03</code>에 제대로 들어가지만, <b>상위 워드가 바로 옆 <code>U04.04</code></b>에 덮어써집니다.
+    </p>
+    <p>
+      그래서 CDU #1 수동값을 바꾸면 아무도 건드리지 않은 <b>CDU #2 출력 채널(<code>U04.04</code>)이 <code>19660800</code></b>이라는
+      엉뚱한 값으로 튀었습니다. 같은 래더에서 자동 줄과 수동 줄을 <b>둘 다 B접점으로 넣어</b> 어느 쪽으로도 출력이 안 나가던 것도 같이 고쳤습니다.
+    </p>
+
+    <div class="note">
+      <b>해결</b> — <code>MUL</code> 결과는 <b>2워드 간격의 중간 워드</b>에 받고, 그 <b>하위 워드만 16비트 <code>MOV</code></b>로
+      <code>U04.03</code>~<code>U04.05</code>에 넣습니다.
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>호기</th><th>수동 지령 (0~100%)</th><th>중간 워드 (2워드)</th><th>AO 출력</th><th>AI 피드백</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>CDU #1</td><td><code>D00311</code></td><td><code>D00320</code></td><td><code>U04.03</code></td><td><code>U03.02</code> → <code>D00301</code></td></tr>
+          <tr><td>CDU #2</td><td><code>D00312</code></td><td><code>D00322</code></td><td><code>U04.04</code></td><td><code>U03.03</code> → <code>D00302</code></td></tr>
+          <tr><td>CDU #3</td><td><code>D00313</code></td><td><code>D00324</code></td><td><code>U04.05</code></td><td><code>U03.04</code> → <code>D00303</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="codeblock">
+      <div class="bar">
+        <span>32비트 침범 — 고치기 전 · 후</span>
+        <span class="dots"><i></i><i></i><i></i></span>
+      </div>
+<pre><code>✗  ──[ /M00401 ]──[ MUL  D00311  100  U04.03 ]
+                     → U04.03 = 7100,  U04.04 = 19660800  (상위 워드가 옆 채널을 덮음)
+
+✓  ──[ /M00401 ]──[ MUL  D00311  100  D00320 ]──[ MOV  D00320  U04.03 ]
+                     → D00320(32비트)에서 하위 워드만 16비트로 옮김</code></pre>
+    </div>
+
+    <p>
+      AI 피드백은 <code>U03.02</code>~(0~10000)을 <code>DIV 100</code>으로 나눠 <code>D00301</code>~(0~100%)로 읽습니다.
+      수동 지령과 피드백을 같은 단위(%)로 맞춰 두면 화면에서 개도와 실제 피드백을 나란히 비교하기 쉽습니다.
+    </p>
+
+    <h2>4. <code>EMOV</code>가 아니라 <code>RMOV</code> — HMI에서 PID 파라미터 받기</h2>
+    <p>
+      <code>Kp</code> · <code>Ti</code> · <code>Td</code>는 정수가 아니라 <b>2워드 실수(<code>REAL</code>)</b>입니다.
+      HMI 파라미터 표를 <code>D140~</code>에 잡을 때 <b>한 칸씩</b> 배치하면 <code>Ti</code>가 <code>D142~D143</code>을 쓰는 <code>Kp</code>와 겹칩니다.
+      <b>두 칸씩</b> 띄워야 합니다.
+    </p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>HMI 워드</th><th>항목</th><th>XGK PID 파라미터 (루프 0)</th><th>형식</th><th>전송 명령</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>D00140</code></td><td>연산주기 <code>Ts</code></td><td><code>K1025</code></td><td>WORD</td><td><code>MOV</code></td></tr>
+          <tr><td><code>D00142</code></td><td>비례 <code>Kp</code></td><td><code>K1026</code></td><td><b>REAL (2워드)</b></td><td><b><code>RMOV</code></b></td></tr>
+          <tr><td><code>D00144</code></td><td>적분 <code>Ti</code></td><td><code>K1028</code></td><td><b>REAL (2워드)</b></td><td><b><code>RMOV</code></b></td></tr>
+          <tr><td><code>D00146</code></td><td>미분 <code>Td</code></td><td><code>K1030</code></td><td><b>REAL (2워드)</b></td><td><b><code>RMOV</code></b></td></tr>
+          <tr><td><code>D00148</code></td><td>출력 하한 <code>MV_min</code></td><td><code>K1035</code></td><td>INT</td><td><code>MOV</code></td></tr>
+          <tr><td><code>D00150</code></td><td>출력 상한 <code>MV_max</code></td><td><code>K1034</code></td><td>INT</td><td><code>MOV</code></td></tr>
+          <tr><td><code>D00152.0</code></td><td>비충격 전환 <code>MV_BMPL</code></td><td><code>K10160</code></td><td>BIT</td><td>접점</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p>
+      루프 1은 <code>D160~D172</code> → <code>K1057~</code>, 루프 2는 <code>D180~D192</code> → <code>K1089~</code>로 <b>K 주소만 +32</b>씩 밀고 나머지는 그대로 복사합니다.
+      <b>역동작</b> 비트는 <code>K10040</code>입니다.
+    </p>
+
+    <div class="note">
+      <b>여기서 제일 많이 헛짚은 것 — <code>EMOV</code> vs <code>RMOV</code></b><br>
+      <code>MOV 0.4 D00142</code>는 정수 이동이라 소수점이 안 들어가고, 그렇다고 XGK의 <b><code>EMOV</code>는 플래시 메모리 전송</b>입니다.
+      실수(<code>REAL</code>)를 그대로 옮기는 명령은 <b><code>RMOV</code>(Real Move)</b>입니다.
+      <code>RMOV 0.4 D00142</code> · <code>RMOV 10.0 D00144</code> · <code>RMOV 0.0 D00146</code>.
+    </div>
+
+    <div class="codeblock">
+      <div class="bar">
+        <span>HMI 파라미터 → PID 루프 0 전송 (D140~D152)</span>
+        <span class="dots"><i></i><i></i><i></i></span>
+      </div>
+<pre><code>──[ F00099 ]──┬──[ MOV   D00140  K1025 ]   (Ts, WORD)
+              ├──[ RMOV  D00142  K1026 ]   (Kp, REAL 2워드)
+              ├──[ RMOV  D00144  K1028 ]   (Ti, REAL 2워드)
+              ├──[ RMOV  D00146  K1030 ]   (Td, REAL 2워드)
+              ├──[ MOV   D00148  K1035 ]   (MV하한 1000 = 10%)
+              └──[ MOV   D00150  K1034 ]   (MV상한 10000 = 100%)
+
+──[ D00152.0 ]───────( K10160 )            (비충격 MV_BMPL)</code></pre>
+    </div>
+
+    <p>
+      그리고 <b>초기값</b>은 상시 ON(<code>F00099</code>)이 아니라 <b><code>F00093</code></b>(PLC를 켤 때 첫 스캔만 ON)에 걸어야 합니다.
+      <code>F00099</code>에 걸면 HMI에서 <code>Kp</code>를 바꿔도 다음 스캔에 <code>0.4</code>로 다시 덮어써서 튜닝이 안 됩니다.
+    </p>
+
+    <div class="codeblock">
+      <div class="bar">
+        <span>초기값 — 첫 스캔 1회만 (F00093) · 루프 0</span>
+        <span class="dots"><i></i><i></i><i></i></span>
+      </div>
+<pre><code>──[ F00093 ]──┬──[ MOV   1000   D00140 ]   (Ts = 100ms)
+              ├──[ RMOV  0.4    D00142 ]   (Kp)
+              ├──[ RMOV  10.0   D00144 ]   (Ti = 10s)
+              ├──[ RMOV  0.0    D00146 ]   (Td = 0 — 미분 10초는 밸브가 튐)
+              ├──[ MOV   1000   D00148 ]   (MV하한 10%)
+              └──[ MOV   10000  D00150 ]   (MV상한 100%)</code></pre>
+    </div>
+
+    <div class="note">
+      <b>초기값 함정 두 가지</b> — ① <code>D140~150</code>이 <code>0</code>인 채로 전송 래더를 돌리면 <code>Ts=0</code> · <code>Kp=0</code> · <code>MV_max=0</code>으로 덮어써져 PID가 멈춥니다.
+      초기값 블록을 먼저 넣거나 앱에서 한 번 채운 뒤 돌려야 합니다. ② <code>F00093</code>으로 바꿨으면 PLC 쓰기 후 <b><code>STOP → RUN</code> 한 번</b> 해 줘야 첫 스캔이 다시 돌아 초기값이 들어갑니다.
+    </div>
+
+    <p>
+      XG5000 기본 심볼은 <code>_PID0_</code>가 아니라 <b><code>_PID00_</code></b>(두 자리)입니다. <code>_PID0_T_s</code>를 치면 입력이 안 되고,
+      래더에서는 <code>K1025</code> · <code>K1026</code>처럼 <b>K 번호로 직접</b> 치는 게 빠릅니다. 비트는 <code>K10160</code>(비충격) · <code>K10040</code>(역동작)이고,
+      안 먹히면 <code>K1016.0</code> · <code>K1004.0</code>처럼 붙여 보면 됩니다. 복사로 루프 1·2를 늘리면 <code>D00146</code> 자리에 <code>Td</code>가 두 번 들어가거나
+      <code>D00180</code>이 섞이는 식의 오타가 나오니, 표를 한 줄씩 대조해 검수합니다.
+    </p>
+
+    <h2>5. 비충격 수동/자동 절환 — group 모드 · Running 인터록 · 정지 시 10% 복귀</h2>
+    <p>
+      자동(<code>M00401</code> · <code>M00411</code> · <code>M00421</code>)은 <b>병렬(그룹) 운전 중일 때만</b> 켜져야 합니다.
+      <code>standalone</code>이나 통신 이상(<code>independent</code>)으로 빠지면 자동을 풀고 수동으로 돌립니다.
+      여기에 <b>실제 Running</b> 조건까지 붙였습니다. <code>slave</code>로 묶여만 있고 대기 중인 호기에 자동이 걸리면
+      안 돌아가는 밸브 쪽에서 PID 적분만 계속 쌓이기 때문입니다.
+    </p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>구분</th><th>비트</th><th>뜻</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><b>CDU #1 group 역할</b><br><code>D11001</code> → DECO <code>M0052</code></td><td><code>M00520</code> · <code>M00521</code> · <code>M00522</code> · <code>M00523</code></td><td><code>standalone</code>(0) · <code>master</code>(1) · <code>slave</code>(2) · <code>independent</code>(3 · 통신 이상)</td></tr>
+          <tr><td><b>CDU #1 Mode</b><br><code>D11000</code> → DECO <code>M0051</code></td><td><code>M00515</code></td><td><code>running</code>(5) — 충수 <code>M00516</code>, 대기 <code>M00514</code> · <code>M00519</code></td></tr>
+          <tr><td><b>CDU #2</b></td><td><code>M00535</code> / <code>M00541</code> · <code>M00542</code></td><td>running / master · slave (mode <code>M0053</code>, group <code>M0054</code>)</td></tr>
+          <tr><td><b>CDU #3</b></td><td><code>M00555</code> / <code>M00561</code> · <code>M00562</code></td><td>running / master · slave (mode <code>M0055</code>, group <code>M0056</code>)</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="codeblock">
+      <div class="bar">
+        <span>MAIN · group 모드 + Running 인터록 (CDU #1 기준)</span>
+        <span class="dots"><i></i><i></i><i></i></span>
+      </div>
+<pre><code>[SET M00401 — master 또는 slave 이고 running 일 때]
+──[ M00521 ]─┬──[ M00515 ]──────────────[ SET  M00401 ]
+──[ M00522 ]─┘
+
+[RST M00401 — standalone · independent · running OFF 중 하나면 해제]
+──[ M00520 ]─┬──────────────────────────[ RST  M00401 ]
+──[ M00523 ]─┤
+──[/M00515 ]─┘
+
+CDU #2 : M00541 / M00542 + M00535 → SET M00411 ,  M00540 / M00543 / /M00535 → RST M00411
+CDU #3 : M00561 / M00562 + M00555 → SET M00421 ,  M00560 / M00563 / /M00555 → RST M00421</code></pre>
+    </div>
+
+    <div class="note">
+      <b>RST 쪽 함정</b> — <code>/M00515</code>를 <code>(M00520 OR M00523)</code> 뒤에 <b>직렬(AND)</b>로 달면
+      <code>slave</code>가 유지된 채 운전만 멈췄을 때 <code>M00401</code>이 안 풀립니다. <b>세 번째 병렬(OR) 줄</b>로 내려야
+      <code>M00520</code> · <code>M00523</code> · <code>/M00515</code> 중 하나만 켜져도 바로 RST 됩니다.
+    </div>
+
+    <p>
+      <b>비충격(bumpless)</b>은 자동으로 도는 동안 <code>DIV K1040 100 D00311</code>로 현재 <code>MV</code>의 %를 수동 지령 워드에 계속 따라가게 해 둔 것입니다.
+      자동이 풀리는 순간 수동 지령(<code>D00311</code>)이 이미 지금 개도와 같으니 밸브가 튀지 않습니다.
+      수동일 때는 <code>D00311 × 100</code>을 중간 워드를 거쳐 AO에 넣습니다.
+    </p>
+
+    <div class="codeblock">
+      <div class="bar">
+        <span>PLC_ANALOG · 수동/자동 절환 + 정지 시 10% 복귀 (CDU #1~3)</span>
+        <span class="dots"><i></i><i></i><i></i></span>
+      </div>
+<pre><code>──[ F00099 ]────────[ MOV  h0007  U04.02 ]          (DV8A CH0~2 출력 허용)
+
+[CDU #1]
+──[ U04.00.F ]──┬──[ M00401 ]──┬──[ MOV  K1040  U04.03 ]       (자동: 루프 0 MV)
+                │              └──[ DIV  K1040  100  D00311 ]  (수동 지령이 현재 개도 따라가기)
+                └──[ /M00401 ]──[ MUL  D00311  100  D00320 ]──[ MOV  D00320  U04.03 ]
+──[ /M00515 ]────────────────────[ MOV  10   D00311 ]          (정지: 최소 개도 10%)
+
+[CDU #2]
+──[ U04.00.F ]──┬──[ M00411 ]──┬──[ MOV  K1072  U04.04 ]
+                │              └──[ DIV  K1072  100  D00312 ]
+                └──[ /M00411 ]──[ MUL  D00312  100  D00322 ]──[ MOV  D00322  U04.04 ]
+──[ /M00535 ]────────────────────[ MOV  10   D00312 ]
+
+[CDU #3]
+──[ U04.00.F ]──┬──[ M00421 ]──┬──[ MOV  K1104  U04.05 ]
+                │              └──[ DIV  K1104  100  D00313 ]
+                └──[ /M00421 ]──[ MUL  D00313  100  D00324 ]──[ MOV  D00324  U04.05 ]
+──[ /M00555 ]────────────────────[ MOV  10   D00313 ]
+
+[AI 피드백 %]
+──[ F00099 ]──┬──[ DIV  U03.02  100  D00301 ]   (CDU #1)
+              ├──[ DIV  U03.03  100  D00302 ]   (CDU #2)
+              └──[ DIV  U03.04  100  D00303 ]   (CDU #3)</code></pre>
+    </div>
+
+    <div class="note">
+      <b>래더 세로 분기선 위치 — “수동 운전이 안 된다”의 원인</b><br>
+      <code>U04.00.F</code> 뒤에서 내려오는 세로 분기선을 <b><code>M00401</code> 접점 오른쪽</b>에 그리면,
+      <code>M00401</code>이 켜지면 뒤의 <code>/M00401</code>이 끊기고, 꺼지면 앞의 <code>M00401</code>이 끊겨서
+      <b>수동 줄로 전기가 절대 못 들어갑니다.</b> 세로선은 <code>U04.00.F</code> 바로 뒤(<code>M00401</code> 왼쪽)에서 내려야 합니다.
+      CDU #2(<code>M00411</code>) · #3(<code>M00421</code>)도 같은 자리에서 걸려 있었습니다.
+    </div>
+
+    <p>
+      <b>정지 시 10% 복귀</b>는 세 번을 고쳐서 정착했습니다. 처음에는 <code>M00401</code>이 떨어지는 하강 펄스(<code>↓</code>)에 <code>MOV 0 D00311</code>을 걸었는데
+      <code>M00401</code>이 이미 꺼져 있던 상태에서는 안 돌았고, 이어서 <code>↓M00401</code>에 <code>MOV 10</code>을 걸었더니
+      <code>slave</code>로 남은 채 운전만 멈추면 <code>M00401</code>이 안 떨어져서 <code>D00311</code>이 <code>100</code>으로 남았습니다.
+      결국 <b><code>/M00515</code> 상시 B접점</b>으로 <code>MOV 10 D00311</code>을 거는 쪽으로 바꾸니 정지 때 바로 <b>10%</b>로 내려옵니다.
+    </p>
+
+    <div class="note">
+      <b>단위 주의</b> — <code>D00311</code>은 <b>0~100(%)</b> 워드입니다. 아래에서 <code>× 100</code>을 하므로 <code>MOV 10</code>이 맞고,
+      <code>100</code>을 넣으면 100%가 되고 <code>1000</code>을 넣으면 <code>1000 × 100 = 100,000</code>으로 오버플로합니다.
+    </div>
+
+    <h2>6. 시뮬레이터로 끝까지 — Kp 2.0 / Ti 1.5</h2>
+    <p>
+      현장 차압을 기다리지 않고 Modbus 시뮬레이터로 <code>PV</code>를 흔들어 봤습니다.
+      <code>00045 = 40</code>을 쓰니 <code>PV 40</code> → <code>EV 110</code> → <code>MV 6191</code>까지 한 번에 따라왔습니다.
+      <code>PV 100</code> · <code>SV 30</code>이면 <code>EV −70</code> → <code>MV 1000</code>(하한)이었고, <code>SV</code>를 <code>150</code>으로 올리면 <code>MV 5599</code> → 적분이 쌓이며 <code>57%</code>까지 올라왔습니다.
+    </p>
+    <p>
+      처음 <code>Kp 0.4</code> · <code>Ti 10.0</code>은 “반응이 늦다”고 느낄 만큼 둔했습니다.
+      <code>Kp 2.0</code> · <code>Ti 1.5</code>로 올리니 오차가 생기자마자 <code>MV</code>가 바로 움직였습니다.
+    </p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>호기</th><th>루프</th><th>PID 모니터</th><th>확인 결과</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>CDU #1</td><td>루프 0</td><td><code>루프0_00</code></td><td class="ok">운전중 · 경보없음 · MV 5599 → 57%</td></tr>
+          <tr><td>CDU #2</td><td>루프 1</td><td><code>루프0_01</code></td><td class="ok">운전중 · 경보없음 · PV 100 / SV 150 / MV 4633</td></tr>
+          <tr><td>CDU #3</td><td>루프 2</td><td><code>루프0_02</code></td><td class="ok">운전중 · 경보없음 · PV 150 / SV 150 / MV 2060</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <figure class="narrow">
+      <img src="../images/blog-05-loop02-running.jpg" alt="XG5000 PID 모니터 루프0_02 화면: 운전상태 운전중, 경보상태 경보없음, PV 150, EV 0, MV 2060, Ts 1000, Kp 2.000, Ti 1.500, Td 0.000">
+      <figcaption><b>CDU #3 · 루프0_02</b> — 운전중 · 경보없음 · <code>PV 150 / SV 150 / MV 2060</code>. <code>Ts 1000</code>, <code>Kp 2.000</code>, <code>Ti 1.500</code>, <code>Td 0.000</code>, <code>MV상한 10000</code> · <code>MV하한 1000</code>.</figcaption>
+    </figure>
+
+    <h2>7. 다시 만나면 이 순서로</h2>
+    <ol>
+      <li>루프별 K 주소 확인 — <b>+32</b>씩: 루프 0 <code>K1024 / K1038 / K1040</code>, 루프 1 <code>K1056 / K1070 / K1072</code>, 루프 2 <code>K1088 / K1102 / K1104</code></li>
+      <li>PID 모니터에서 <b>루프 0·1·2 <code>Ts</code> 모두 <code>1000</code></b> 넣고 <code>PLC 쓰기</code> — <code>ALARM 0</code>은 <code>Ts=0</code>이다</li>
+      <li><code>ALARM 4</code> = MV상한, <code>ALARM 5</code> = MV하한 — 고장이 아니라 한계 알림. <b>정동작/역동작</b>부터 맞추기</li>
+      <li><code>XGF-AV8A</code>는 <b>전 채널 입력 타입 <code>0~10000(%)</code></b>인지 확인</li>
+      <li><code>MUL</code> 결과는 <b>2워드 중간 워드</b>에 받고 16비트 <code>MOV</code>로 AO에 넘기기 — 옆 채널 침범 방지</li>
+      <li><code>Kp</code> · <code>Ti</code> · <code>Td</code>는 <b>2워드씩 띄우고 <code>RMOV</code></b> — <code>EMOV</code>는 플래시 전송</li>
+      <li>초기값은 <b><code>F00093</code></b>(첫 스캔 1회), <code>Td</code> 초기값은 <code>0.0</code> — 쓰기 후 <code>STOP → RUN</code></li>
+      <li>자동 SET는 <b>master/slave + Running</b>, RST는 <b>standalone / independent / 정지</b>를 각각 OR로 — <code>/Running</code>은 직렬이 아니라 병렬</li>
+      <li>세로 분기선은 <b><code>U04.00.F</code> 바로 뒤</b>(<code>M00401</code> 왼쪽)에서 — 수동 줄이 살아 있는지 먼저 보기</li>
+      <li>정지 시 <b><code>/Running → MOV 10 D00311</code></b> — <code>D00311</code>은 0~100% 단위</li>
+    </ol>
+    <p>
+      PID를 처음 돌릴 때 나오는 빨간 경보는 대부분 고장이 아니라 <b>내가 안 넣은 값</b>(<code>Ts</code>)이나 <b>내가 정한 한계</b>(<code>MV하한</code> · <code>MV상한</code>)를 알려 주는 것이었습니다.
+      세 루프를 같이 띄워 놓고, 한쪽이 막히면 루프별 <code>K</code> · <code>Ts</code>를 먼저 비교해 보시길.
+    </p>
+
+    <div class="tags">
+      <span class="tag">#XGK</span>
+      <span class="tag">#PID</span>
+      <span class="tag">#PIDRUN</span>
+      <span class="tag">#XGF-DV8A</span>
+      <span class="tag">#RMOV</span>
+      <span class="tag">#시운전</span>
+      <span class="tag">#래더</span>
+      <span class="tag">#HMI</span>
+      <span class="tag">#CDU</span>
+    </div>
+
+    <div class="pager">
+      <a href="04-gpproex-drag-slider-knob.html">← 4편 · 드래그 슬라이더 &amp; 노브</a>
+      <a href="../index.html">글 목록 →</a>
+    </div>
+
+  </main>
+</div>
+
+<div data-lang="en">
+  <div class="meta-line">
+    <span>LS PLC / XGK</span>
+    <span class="dot"></span>
+    <span class="date">Dec 18, 2026</span>
+    <span class="dot"></span>
+    <span class="read-time">12 min read</span>
+    <span class="stat" data-abacus-key="post-05" data-abacus-hit="1" hidden><span data-lang="ko">· 조회 <b class="stat-n">0</b></span><span data-lang="en">· <b class="stat-n">0</b> <span class="stat-u" data-one="view" data-many="views">views</span></span></span>
+  </div>
+
+  <h1 class="title">[LS PLC / XGK] XGK Multi-Loop PID (0·1·2) Commissioning — From the Ts=0 Alarm to the 32-bit MUL Overwrite and Bumpless Switching</h1>
+
+  <div class="summary">
+    <b>In one line</b> — I commissioned three CDU load control valves on the XGK built-in PID as <b>three independent loops (0·1·2)</b>.
+    The K devices of <code>PIDRUN 0 / 1 / 2</code> shift by <b>+32 words</b> per loop, and the red alarm that appeared the moment commissioning started was not a fault:
+    it was the <b><code>Ts=0</code> (ALARM 0)</b>, <b>MV lower limit (ALARM 5)</b> and <b>MV upper limit (ALARM 4)</b> notice.
+    Real parameters need <b><code>RMOV</code></b>, not <code>EMOV</code>; a 32-bit <code>MUL</code> must pass through an intermediate word and a 16-bit <code>MOV</code> —
+    plus the group/Running interlock and a <b>10% return on stop</b>.
+  </div>
+
+  <main>
+
+    <p>
+      The day before a project deadline, I wrote and commissioned the ladder that controls the three CDU <b>load control valves</b> with PID.
+      The differential-pressure transmitter feedback (<code>XGF-AV8A</code>) is the process value (PV), the target differential pressure typed on the touch panel is the set value (SV),
+      and the <code>XGF-DV8A</code> <code>0~10V</code> output opens and closes the valve.
+    </p>
+    <p>
+      At first one loop (<code>PIDRUN 0</code>) sent the same output to all three units. Then the controlled differential pressure was split per unit
+      (<code>D11044</code> · <code>D12044</code> · <code>D13044</code>) and only the set value stayed common (<code>D00120</code>), so I moved to
+      <b>one loop per unit: loops 0·1·2</b>. Below is what tripped us up that day, in the order it happened.
+    </p>
+
+    <figure>
+      <img src="../images/blog-05-xgk-multi-pid.png" alt="Dark teal technical illustration of three PID control loop blocks labelled LOOP 0, LOOP 1 and LOOP 2 connected to a response curve">
+      <figcaption>Even with the loops split three ways, the gains (<code>Kp</code> · <code>Ti</code> · <code>Td</code>) start from the same values. The trouble was the <b>K addresses shifting by +32 words</b> per loop and the <code>Ts</code> that has to be entered for each one separately.</figcaption>
+    </figure>
+
+    <hr>
+
+    <h2>1. Independent PID on loops 0·1·2 — K devices move in +32-word steps</h2>
+    <p>
+      XGK's built-in PID runs loop n with the <code>PIDRUN n</code> instruction. Each loop owns a K device block <b>32 words apart</b>, so every step up in loop number
+      shifts SV, PV and MV by <b>+32</b> as well.
+    </p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Loop</th><th>Unit</th><th>SV (set value)</th><th>PV (process value)</th><th>MV (output)</th><th>K area</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><b>Loop 0</b></td><td>CDU #1</td><td><code>K1024</code></td><td><code>K1038</code></td><td><code>K1040</code></td><td><code>K1024~K1040</code></td></tr>
+          <tr><td><b>Loop 1</b></td><td>CDU #2</td><td><code>K1056</code></td><td><code>K1070</code></td><td><code>K1072</code></td><td><code>K1056~K1072</code></td></tr>
+          <tr><td><b>Loop 2</b></td><td>CDU #3</td><td><code>K1088</code></td><td><code>K1102</code></td><td><code>K1104</code></td><td><code>K1088~K1104</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p>
+      PV is in <code>0.01 bar</code> units (e.g. <code>1.23 bar = 123</code>), and the SV is the single <code>D00120</code> entered with two decimals on the HMI, shared by all three loops.
+      Only the per-unit PV is split into <code>D11044</code> · <code>D12044</code> · <code>D13044</code>.
+    </p>
+
+    <div class="codeblock">
+      <div class="bar">
+        <span>PLC_ANALOG · PV/SV input + PIDRUN 0·1·2</span>
+        <span class="dots"><i></i><i></i><i></i></span>
+      </div>
+<pre><code>──[ F00099 ]──┬──[ MOV  D11044  K1038 ]   (Loop 0 PV ← CDU #1 controlled dP)
+              ├──[ MOV  D00120  K1024 ]   (Loop 0 SV ← HMI common SP)
+              ├──[ MOV  D12044  K1070 ]   (Loop 1 PV ← CDU #2 controlled dP)
+              ├──[ MOV  D00120  K1056 ]   (Loop 1 SV ← common SP)
+              ├──[ MOV  D13044  K1102 ]   (Loop 2 PV ← CDU #3 controlled dP)
+              └──[ MOV  D00120  K1088 ]   (Loop 2 SV ← common SP)
+
+──[ M00401 ]──────────[ PIDRUN  0 ]        (CDU #1 auto)
+──[ M00411 ]──────────[ PIDRUN  1 ]        (CDU #2 auto)
+──[ M00421 ]──────────[ PIDRUN  2 ]        (CDU #3 auto)</code></pre>
+    </div>
+
+    <p>
+      The PID monitor opens three windows (<code>루프0_00</code> · <code>루프0_01</code> · <code>루프0_02</code>). With a single loop you only care about <code>K1038</code> · <code>K1024</code> · <code>K1040</code>;
+      with all three running you have to track <b>each loop's K addresses and <code>Ts</code></b> separately. And <code>Ts</code> is where the first alarm came from.
+    </p>
+
+    <h2>2. The first screen at start-up — what the red alarm really is (ALARM 0 · 4 · 5)</h2>
+    <p>
+      As soon as loop 0 came up, the red <code>경보 [더블클릭]</code> (alarm) cell lit. It was not a fault error but a <b>setting and limit notice</b>.
+      Double-clicking the red cell shows the exact bit number.
+    </p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Display</th><th>Cause</th><th>Check · action</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><b><code>ALARM 0</code></b></td><td>Control period <code>Ts = 0</code></td><td>XGK <code>Ts</code> unit is <code>0.1ms</code>. Enter <code>1000</code> (100ms) and press <b><code>PLC 쓰기</code></b> (PLC write)</td></tr>
+          <tr><td><b><code>ALARM 4</code></b></td><td><code>MV</code> reached <b>MV upper limit (10000)</b></td><td>Output opened to 100% — not a fault. Clears as PV approaches SV</td></tr>
+          <tr><td><b><code>ALARM 5</code></b></td><td><code>MV</code> is held at <b>MV lower limit (1000)</b></td><td>10% minimum opening limit. With <code>PV &gt; SV</code> and direct action the output falls and hits it</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p>
+      On <code>루프0_00</code> I put <code>1000</code> in <code>Ts</code> and pressed <code>PLC 쓰기</code>, and it went straight to <b><code>경보없음</code></b> (no alarm).
+      But when I opened <code>루프0_01</code> · <code>루프0_02</code>, <b>loop 2 still had <code>Ts = 0</code></b>.
+      Each loop has its own <code>Ts</code> (<code>K1025</code> · <code>K1057</code> · <code>K1089</code>), so <b>all three must be set to <code>1000</code></b>.
+    </p>
+    <p>
+      The second red alarm was the <b>lower limit notice</b>. On the simulator with <code>PV 100</code> · <code>SV 30</code>,
+      the error (<code>EV</code>) was <code>-70</code> and, with direct action, <code>MV</code> fell to <code>MV lower limit (1000)</code> and stopped there — <b><code>ALARM 5</code></b>.
+      Raising <code>SV</code> to <code>150</code> gave <code>EV +70</code> → <code>MV 5599</code> (56%) and the alarm cleared.
+    </p>
+    <p>
+      The opposite side, <b><code>ALARM 4</code></b>, came from the CDU #3 simulator. <code>PV 40</code> did not rise towards <code>SV 150</code>,
+      so <code>MV</code> opened all the way to <code>MV upper limit (10000)</code> — an <b>upper limit notice</b>. Not a fault, just “output went to the limit”;
+      on site, once the differential pressure follows to near <code>SV</code>, <code>MV</code> comes down and the light goes off.
+    </p>
+
+    <div class="note">
+      <b>Check direct vs reverse action first</b> — if the valve has to <b>close</b> when <code>PV &gt; SV</code> to raise the differential pressure, the current <b>direct</b> action is right;
+      if it has to <b>open</b> to bleed the pressure off, turn on <code>K10040</code> (reverse action). With the direction backwards, <code>MV</code> sticks to one limit and
+      <code>ALARM 4</code> · <code>ALARM 5</code> keep showing.
+    </div>
+
+    <div class="note">
+      <b>One more thing caught the same day</b> — in the <code>XGF-AV8A</code> input settings, <b>channel 0 alone had input data type <code>0~16000</code></b>,
+      while channels 1·2 were <code>0~10000(%)</code>. The same <code>0~10V</code> signal read as 60% on channel 0 (10000 ÷ 16000 = 0.625),
+      so all three channels were unified to <code>0~10000(%)</code> and the parameters written. One channel with a different setting makes <b>that unit's PV alone</b> behave oddly.
+    </div>
+
+    <h2>3. A 32-bit <code>MUL</code> overwriting the next analog channel (<code>19660800</code>)</h2>
+    <p>
+      This is the rung that scales the manual command <code>D00311</code> (0~100%) into the AO output <code>U04.03</code> (0~10000).
+      <code>MUL D000311 100 U04.03</code> looks like a one-line job, but XGK's <code>MUL</code> writes a <b>32-bit (2-word)</b> result:
+      the low word lands correctly in <code>U04.03</code>, and the <b>high word overwrites the neighbouring <code>U04.04</code></b>.
+    </p>
+    <p>
+      So changing CDU #1's manual value made the untouched <b>CDU #2 output channel (<code>U04.04</code>) jump to <code>19660800</code></b>.
+      In the same ladder, the auto and manual rows were both entered as <b>B contacts</b> so no output came out either way; that was fixed as well.
+    </p>
+
+    <div class="note">
+      <b>Fix</b> — receive the <code>MUL</code> result in an <b>intermediate word spaced 2 words apart</b>, then move <b>only its low word with a 16-bit <code>MOV</code></b>
+      into <code>U04.03</code>~<code>U04.05</code>.
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Unit</th><th>Manual command (0~100%)</th><th>Intermediate word (2 words)</th><th>AO output</th><th>AI feedback</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>CDU #1</td><td><code>D00311</code></td><td><code>D00320</code></td><td><code>U04.03</code></td><td><code>U03.02</code> → <code>D00301</code></td></tr>
+          <tr><td>CDU #2</td><td><code>D00312</code></td><td><code>D00322</code></td><td><code>U04.04</code></td><td><code>U03.03</code> → <code>D00302</code></td></tr>
+          <tr><td>CDU #3</td><td><code>D00313</code></td><td><code>D00324</code></td><td><code>U04.05</code></td><td><code>U03.04</code> → <code>D00303</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="codeblock">
+      <div class="bar">
+        <span>32-bit overwrite — before · after</span>
+        <span class="dots"><i></i><i></i><i></i></span>
+      </div>
+<pre><code>✗  ──[ /M00401 ]──[ MUL  D00311  100  U04.03 ]
+                     → U04.03 = 7100,  U04.04 = 19660800  (high word overwrites the next channel)
+
+✓  ──[ /M00401 ]──[ MUL  D00311  100  D00320 ]──[ MOV  D00320  U04.03 ]
+                     → take only the low word from the 32-bit D00320 with a 16-bit move</code></pre>
+    </div>
+
+    <p>
+      For AI feedback, <code>U03.02</code>~ (0~10000) is divided by 100 into <code>D00301</code>~ (0~100%).
+      Keeping the manual command and the feedback in the same unit (%) makes it easy to compare the opening with the actual feedback on the screen.
+    </p>
+
+    <h2>4. <code>RMOV</code>, not <code>EMOV</code> — taking PID parameters from the HMI</h2>
+    <p>
+      <code>Kp</code> · <code>Ti</code> · <code>Td</code> are not integers but <b>2-word reals (<code>REAL</code>)</b>.
+      Laying the HMI parameter table out from <code>D140~</code> <b>one word apart</b> makes <code>Ti</code> overlap <code>Kp</code> (which uses <code>D142~D143</code>).
+      Leave <b>two words</b> for each.
+    </p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>HMI word</th><th>Item</th><th>XGK PID parameter (loop 0)</th><th>Type</th><th>Transfer</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>D00140</code></td><td>Control period <code>Ts</code></td><td><code>K1025</code></td><td>WORD</td><td><code>MOV</code></td></tr>
+          <tr><td><code>D00142</code></td><td>Proportional <code>Kp</code></td><td><code>K1026</code></td><td><b>REAL (2 words)</b></td><td><b><code>RMOV</code></b></td></tr>
+          <tr><td><code>D00144</code></td><td>Integral <code>Ti</code></td><td><code>K1028</code></td><td><b>REAL (2 words)</b></td><td><b><code>RMOV</code></b></td></tr>
+          <tr><td><code>D00146</code></td><td>Derivative <code>Td</code></td><td><code>K1030</code></td><td><b>REAL (2 words)</b></td><td><b><code>RMOV</code></b></td></tr>
+          <tr><td><code>D00148</code></td><td>Output lower limit <code>MV_min</code></td><td><code>K1035</code></td><td>INT</td><td><code>MOV</code></td></tr>
+          <tr><td><code>D00150</code></td><td>Output upper limit <code>MV_max</code></td><td><code>K1034</code></td><td>INT</td><td><code>MOV</code></td></tr>
+          <tr><td><code>D00152.0</code></td><td>Bumpless transfer <code>MV_BMPL</code></td><td><code>K10160</code></td><td>BIT</td><td>contact</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p>
+      Loop 1 is <code>D160~D172</code> → <code>K1057~</code> and loop 2 is <code>D180~D192</code> → <code>K1089~</code> — only the <b>K addresses shift by +32</b>, the rest is copied as is.
+      The <b>reverse action</b> bit is <code>K10040</code>.
+    </p>
+
+    <div class="note">
+      <b>The trap we fell into the most — <code>EMOV</code> vs <code>RMOV</code></b><br>
+      <code>MOV 0.4 D00142</code> is an integer move, so the decimals are lost; and XGK's <b><code>EMOV</code> is a flash memory transfer</b>.
+      The instruction that moves a <code>REAL</code> as it is is <b><code>RMOV</code> (Real Move)</b>:
+      <code>RMOV 0.4 D00142</code> · <code>RMOV 10.0 D00144</code> · <code>RMOV 0.0 D00146</code>.
+    </div>
+
+    <div class="codeblock">
+      <div class="bar">
+        <span>HMI parameters → PID loop 0 transfer (D140~D152)</span>
+        <span class="dots"><i></i><i></i><i></i></span>
+      </div>
+<pre><code>──[ F00099 ]──┬──[ MOV   D00140  K1025 ]   (Ts, WORD)
+              ├──[ RMOV  D00142  K1026 ]   (Kp, REAL 2 words)
+              ├──[ RMOV  D00144  K1028 ]   (Ti, REAL 2 words)
+              ├──[ RMOV  D00146  K1030 ]   (Td, REAL 2 words)
+              ├──[ MOV   D00148  K1035 ]   (MV min 1000 = 10%)
+              └──[ MOV   D00150  K1034 ]   (MV max 10000 = 100%)
+
+──[ D00152.0 ]───────( K10160 )            (bumpless MV_BMPL)</code></pre>
+    </div>
+
+    <p>
+      The <b>initial values</b> go on <b><code>F00093</code></b> (first scan only when the PLC powers up), not on the always-on <code>F00099</code>.
+      On <code>F00099</code>, changing <code>Kp</code> from the HMI is overwritten with <code>0.4</code> on the next scan and tuning never sticks.
+    </p>
+
+    <div class="codeblock">
+      <div class="bar">
+        <span>Initial values — first scan only (F00093) · loop 0</span>
+        <span class="dots"><i></i><i></i><i></i></span>
+      </div>
+<pre><code>──[ F00093 ]──┬──[ MOV   1000   D00140 ]   (Ts = 100ms)
+              ├──[ RMOV  0.4    D00142 ]   (Kp)
+              ├──[ RMOV  10.0   D00144 ]   (Ti = 10s)
+              ├──[ RMOV  0.0    D00146 ]   (Td = 0 — a 10 s derivative makes the valve jump)
+              ├──[ MOV   1000   D00148 ]   (MV min 10%)
+              └──[ MOV   10000  D00150 ]   (MV max 100%)</code></pre>
+    </div>
+
+    <div class="note">
+      <b>Two initial-value traps</b> — ① If the transfer ladder runs while <code>D140~150</code> are all <code>0</code>, it overwrites <code>Ts=0</code> · <code>Kp=0</code> · <code>MV_max=0</code> and the PID stops.
+      Put the initial-value block first, or fill the words once from the app. ② After switching to <code>F00093</code>, write to the PLC and do one <b><code>STOP → RUN</code></b> so the first scan runs and seeds the values.
+    </div>
+
+    <p>
+      XG5000's default symbol is not <code>_PID0_</code> but <b><code>_PID00_</code></b> (two digits). Typing <code>_PID0_T_s</code> is not accepted;
+      in the ladder it is faster to type the <b>K number directly</b> (<code>K1025</code> · <code>K1026</code> ...). The bits are <code>K10160</code> (bumpless) and <code>K10040</code> (reverse action);
+      if those are not accepted, try <code>K1016.0</code> · <code>K1004.0</code>. Copying loops 1·2 is where typos creep in — <code>Td</code> twice at <code>D00146</code>, or <code>D00180</code> mixed into another loop — so check the table line by line.
+    </p>
+
+    <h2>5. Bumpless manual/auto switching — group mode, Running interlock, 10% return on stop</h2>
+    <p>
+      Auto (<code>M00401</code> · <code>M00411</code> · <code>M00421</code>) should only be on during <b>parallel (group) operation</b>.
+      When the unit drops to <code>standalone</code> or <code>independent</code> (network fault), auto is released and control goes manual.
+      We also added the <b>actual Running</b> condition: with auto on for a unit that is only tied as <code>slave</code> but standing by,
+      the PID keeps accumulating integral on a valve that is not running.
+    </p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Item</th><th>Bit</th><th>Meaning</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><b>CDU #1 group role</b><br><code>D11001</code> → DECO <code>M0052</code></td><td><code>M00520</code> · <code>M00521</code> · <code>M00522</code> · <code>M00523</code></td><td><code>standalone</code>(0) · <code>master</code>(1) · <code>slave</code>(2) · <code>independent</code>(3 · network fault)</td></tr>
+          <tr><td><b>CDU #1 Mode</b><br><code>D11000</code> → DECO <code>M0051</code></td><td><code>M00515</code></td><td><code>running</code>(5) — filling <code>M00516</code>, standby <code>M00514</code> · <code>M00519</code></td></tr>
+          <tr><td><b>CDU #2</b></td><td><code>M00535</code> / <code>M00541</code> · <code>M00542</code></td><td>running / master · slave (mode <code>M0053</code>, group <code>M0054</code>)</td></tr>
+          <tr><td><b>CDU #3</b></td><td><code>M00555</code> / <code>M00561</code> · <code>M00562</code></td><td>running / master · slave (mode <code>M0055</code>, group <code>M0056</code>)</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="codeblock">
+      <div class="bar">
+        <span>MAIN · group mode + Running interlock (CDU #1)</span>
+        <span class="dots"><i></i><i></i><i></i></span>
+      </div>
+<pre><code>[SET M00401 — master or slave, and running]
+──[ M00521 ]─┬──[ M00515 ]──────────────[ SET  M00401 ]
+──[ M00522 ]─┘
+
+[RST M00401 — standalone · independent · running OFF, any one of them]
+──[ M00520 ]─┬──────────────────────────[ RST  M00401 ]
+──[ M00523 ]─┤
+──[/M00515 ]─┘
+
+CDU #2 : M00541 / M00542 + M00535 → SET M00411 ,  M00540 / M00543 / /M00535 → RST M00411
+CDU #3 : M00561 / M00562 + M00555 → SET M00421 ,  M00560 / M00563 / /M00555 → RST M00421</code></pre>
+    </div>
+
+    <div class="note">
+      <b>The RST side trap</b> — putting <code>/M00515</code> in <b>series (AND)</b> after <code>(M00520 OR M00523)</code> means that when the unit is still <code>slave</code> but the run stops,
+      <code>M00401</code> never releases. Move it down to its own <b>third parallel (OR) row</b> so any one of <code>M00520</code> · <code>M00523</code> · <code>/M00515</code> resets it at once.
+    </div>
+
+    <p>
+      <b>Bumpless</b> means that while auto is running, <code>DIV K1040 100 D00311</code> keeps copying the current <code>MV</code> % into the manual command word.
+      At the moment auto releases, the manual command (<code>D00311</code>) is already at the present opening, so the valve does not jump.
+      In manual, <code>D00311 × 100</code> goes through the intermediate word to the AO.
+    </p>
+
+    <div class="codeblock">
+      <div class="bar">
+        <span>PLC_ANALOG · manual/auto switching + 10% return on stop (CDU #1~3)</span>
+        <span class="dots"><i></i><i></i><i></i></span>
+      </div>
+<pre><code>──[ F00099 ]────────[ MOV  h0007  U04.02 ]          (DV8A CH0~2 output enable)
+
+[CDU #1]
+──[ U04.00.F ]──┬──[ M00401 ]──┬──[ MOV  K1040  U04.03 ]       (auto: loop 0 MV)
+                │              └──[ DIV  K1040  100  D00311 ]  (manual command follows present opening)
+                └──[ /M00401 ]──[ MUL  D00311  100  D00320 ]──[ MOV  D00320  U04.03 ]
+──[ /M00515 ]────────────────────[ MOV  10   D00311 ]          (stop: 10% minimum opening)
+
+[CDU #2]
+──[ U04.00.F ]──┬──[ M00411 ]──┬──[ MOV  K1072  U04.04 ]
+                │              └──[ DIV  K1072  100  D00312 ]
+                └──[ /M00411 ]──[ MUL  D00312  100  D00322 ]──[ MOV  D00322  U04.04 ]
+──[ /M00535 ]────────────────────[ MOV  10   D00312 ]
+
+[CDU #3]
+──[ U04.00.F ]──┬──[ M00421 ]──┬──[ MOV  K1104  U04.05 ]
+                │              └──[ DIV  K1104  100  D00313 ]
+                └──[ /M00421 ]──[ MUL  D00313  100  D00324 ]──[ MOV  D00324  U04.05 ]
+──[ /M00555 ]────────────────────[ MOV  10   D00313 ]
+
+[AI feedback %]
+──[ F00099 ]──┬──[ DIV  U03.02  100  D00301 ]   (CDU #1)
+              ├──[ DIV  U03.03  100  D00302 ]   (CDU #2)
+              └──[ DIV  U03.04  100  D00303 ]   (CDU #3)</code></pre>
+    </div>
+
+    <div class="note">
+      <b>Where the vertical branch line goes — why “manual won't run”</b><br>
+      If the vertical branch line drops down <b>after (to the right of) the <code>M00401</code> contact</b>, then when <code>M00401</code> is on the <code>/M00401</code> below is broken,
+      and when it is off the <code>M00401</code> before it is broken — <b>power never reaches the manual row.</b>
+      The branch must drop right after <code>U04.00.F</code> (left of <code>M00401</code>). CDU #2 (<code>M00411</code>) and #3 (<code>M00421</code>) were stuck the same way.
+    </div>
+
+    <p>
+      The <b>10% return on stop</b> took three tries. First a falling edge (<code>↓</code>) of <code>M00401</code> ran <code>MOV 0 D00311</code>, but it did not fire when <code>M00401</code> was already off.
+      Then <code>↓M00401</code> with <code>MOV 10</code> still left <code>D00311</code> at <code>100</code> when the unit stayed <code>slave</code> and only the run stopped, because <code>M00401</code> never dropped.
+      Finally an always-on <b><code>/M00515</code> B contact</b> with <code>MOV 10 D00311</code> brings it straight down to <b>10%</b> on stop.
+    </p>
+
+    <div class="note">
+      <b>Watch the unit</b> — <code>D00311</code> is a <b>0~100 (%)</b> word. Since it is multiplied by 100 below, <code>MOV 10</code> is right;
+      <code>100</code> gives 100%, and <code>1000</code> overflows to <code>1000 × 100 = 100,000</code>.
+    </div>
+
+    <h2>6. All the way with the simulator — Kp 2.0 / Ti 1.5</h2>
+    <p>
+      Instead of waiting for on-site differential pressure, I moved <code>PV</code> with a Modbus simulator.
+      Writing <code>00045 = 40</code> gave <code>PV 40</code> → <code>EV 110</code> → <code>MV 6191</code> in one go.
+      With <code>PV 100</code> · <code>SV 30</code>, <code>EV −70</code> → <code>MV 1000</code> (lower limit); raising <code>SV</code> to <code>150</code> gave <code>MV 5599</code>, and the integral built it up to <code>57%</code>.
+    </p>
+    <p>
+      The starting <code>Kp 0.4</code> · <code>Ti 10.0</code> felt sluggish — “the response is late”.
+      Raising it to <code>Kp 2.0</code> · <code>Ti 1.5</code> made <code>MV</code> move as soon as an error appeared.
+    </p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Unit</th><th>Loop</th><th>PID monitor</th><th>Result</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>CDU #1</td><td>Loop 0</td><td><code>루프0_00</code></td><td class="ok">Running · no alarm · MV 5599 → 57%</td></tr>
+          <tr><td>CDU #2</td><td>Loop 1</td><td><code>루프0_01</code></td><td class="ok">Running · no alarm · PV 100 / SV 150 / MV 4633</td></tr>
+          <tr><td>CDU #3</td><td>Loop 2</td><td><code>루프0_02</code></td><td class="ok">Running · no alarm · PV 150 / SV 150 / MV 2060</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <figure class="narrow">
+      <img src="../images/blog-05-loop02-running.jpg" alt="XG5000 PID monitor window 루프0_02: operation state Running, alarm state No alarm, PV 150, EV 0, MV 2060, Ts 1000, Kp 2.000, Ti 1.500, Td 0.000">
+      <figcaption><b>CDU #3 · 루프0_02</b> — Running · no alarm · <code>PV 150 / SV 150 / MV 2060</code>. <code>Ts 1000</code>, <code>Kp 2.000</code>, <code>Ti 1.500</code>, <code>Td 0.000</code>, <code>MV max 10000</code> · <code>MV min 1000</code>.</figcaption>
+    </figure>
+
+    <h2>7. The order to follow next time</h2>
+    <ol>
+      <li>Check the per-loop K addresses — <b>+32</b> each: loop 0 <code>K1024 / K1038 / K1040</code>, loop 1 <code>K1056 / K1070 / K1072</code>, loop 2 <code>K1088 / K1102 / K1104</code></li>
+      <li>In the PID monitor set <b><code>Ts = 1000</code> on all of loops 0·1·2</b> and press <code>PLC 쓰기</code> — <code>ALARM 0</code> is <code>Ts=0</code></li>
+      <li><code>ALARM 4</code> = MV upper limit, <code>ALARM 5</code> = MV lower limit — not faults but limit notices. Fix <b>direct/reverse action</b> first</li>
+      <li>On <code>XGF-AV8A</code>, make sure <b>every channel's input type is <code>0~10000(%)</code></b></li>
+      <li>Receive the <code>MUL</code> result in a <b>2-word intermediate word</b> and pass it to the AO with a 16-bit <code>MOV</code> — prevents overwriting the next channel</li>
+      <li>Space <code>Kp</code> · <code>Ti</code> · <code>Td</code> <b>two words apart and use <code>RMOV</code></b> — <code>EMOV</code> is a flash transfer</li>
+      <li>Initial values on <b><code>F00093</code></b> (first scan once), <code>Td</code> initial <code>0.0</code> — after writing, <code>STOP → RUN</code></li>
+      <li>Auto SET = <b>master/slave + Running</b>, RST = <b>standalone / independent / stop</b> each as OR — <code>/Running</code> goes in parallel, not in series</li>
+      <li>Drop the vertical branch line <b>right after <code>U04.00.F</code></b> (left of <code>M00401</code>) — first check that the manual row is alive</li>
+      <li>On stop, <b><code>/Running → MOV 10 D00311</code></b> — <code>D00311</code> is in 0~100% units</li>
+    </ol>
+    <p>
+      Most red alarms on the first PID run are not faults: they are telling you about <b>a value you did not enter</b> (<code>Ts</code>) or <b>a limit you set yourself</b> (<code>MV lower</code> · <code>MV upper</code>).
+      Keep the three loops side by side and, when one is stuck, compare the per-loop <code>K</code> · <code>Ts</code> first.
+    </p>
+
+    <div class="tags">
+      <span class="tag">#XGK</span>
+      <span class="tag">#PID</span>
+      <span class="tag">#PIDRUN</span>
+      <span class="tag">#XGF-DV8A</span>
+      <span class="tag">#RMOV</span>
+      <span class="tag">#Commissioning</span>
+      <span class="tag">#Ladder</span>
+      <span class="tag">#HMI</span>
+      <span class="tag">#CDU</span>
+    </div>
+
+    <div class="pager">
+      <a href="04-gpproex-drag-slider-knob.html">← Post 4 · Drag Slider &amp; Knob</a>
+      <a href="../index.html">All posts →</a>
+    </div>
+
+  </main>
+</div>
+
+</main>
+
+<footer class="site">
+  <div class="wrap foot">
+    <div class="foot-l">
+      <span>© 2026 CDU · LS PLC · HMI <span data-lang="ko">자동화 노트</span><span data-lang="en">Automation Notes</span></span>
+      <span class="stat" data-abacus-key="site-visits" data-abacus-hit="1" hidden><span data-lang="ko">방문자 <b class="stat-n">0</b></span><span data-lang="en"><b class="stat-n">0</b> <span class="stat-u" data-one="visit" data-many="visits">visits</span></span></span>
+    </div>
+    <a href="../index.html"><span data-lang="ko">홈으로</span><span data-lang="en">Home</span></a>
+  </div>
+</footer>
+
+<script>
+(function(){
+  var KEY='blog_lang';
+  var root=document.documentElement;
+  function norm(v){ v=(''+(v||'')).toLowerCase(); return (v==='ko'||v==='en')?v:null; }
+  function apply(lang,save){
+    if(lang!=='ko'&&lang!=='en') lang='ko';
+    root.setAttribute('lang',lang);
+    var t=root.getAttribute('data-title-'+lang);
+    if(t){
+      document.title=t;
+      var ot=document.querySelector('meta[property="og:title"]');
+      if(ot) ot.setAttribute('content',t);
+    }
+    var d=root.getAttribute('data-desc-'+lang);
+    if(d){
+      var m=document.querySelector('meta[name="description"]'); if(m) m.setAttribute('content',d);
+      var od=document.querySelector('meta[property="og:description"]'); if(od) od.setAttribute('content',d);
+    }
+    var btns=document.querySelectorAll('[data-set-lang]');
+    for(var i=0;i<btns.length;i++){
+      var on=btns[i].getAttribute('data-set-lang')===lang;
+      if(on){ btns[i].classList.add('on'); } else { btns[i].classList.remove('on'); }
+      btns[i].setAttribute('aria-pressed',on?'true':'false');
+    }
+    if(save){ try{ localStorage.setItem(KEY,lang); }catch(e){} }
+    try{
+      var u=new URL(location.href);
+      if(save||u.searchParams.has('lang')){
+        u.searchParams.set('lang',lang);
+        history.replaceState(null,'',u.toString());
+      }
+    }catch(e){}
+  }
+  var btns=document.querySelectorAll('[data-set-lang]');
+  for(var i=0;i<btns.length;i++){
+    btns[i].addEventListener('click',function(){ apply(this.getAttribute('data-set-lang'),true); });
+  }
+  var p=norm(new URLSearchParams(location.search).get('lang'));
+  var cur=norm(root.getAttribute('lang'))||'ko';
+  apply(p||cur,p?true:false);
+})();
+</script>
+
+<script>
+/* Abacus visitor / view counter — see https://abacus.jasoncameron.dev */
+(function(){
+  var NS='jungnamkim6965.github.io';
+  var API='https://abacus.jasoncameron.dev';
+  var TIMEOUT=4000;
+  var automated=(function(){
+    try{
+      if(navigator.webdriver) return true;
+      if(location.protocol==='file:') return true;
+      var h=(location.hostname||'').toLowerCase();
+      if(!h||h==='localhost'||h==='127.0.0.1'||h==='::1'||h==='[::1]') return true;
+    }catch(e){}
+    return false;
+  })();
+  var nodes=document.querySelectorAll('[data-abacus-key]');
+  if(!nodes.length) return;
+  var keys={}, order=[];
+  for(var i=0;i<nodes.length;i++){
+    var k=nodes[i].getAttribute('data-abacus-key');
+    var h=nodes[i].getAttribute('data-abacus-hit')==='1';
+    if(!keys[k]){ keys[k]={hit:h}; order.push(k); }
+    else if(h){ keys[k].hit=true; }
+  }
+  function sKey(k){ return k==='site-visits' ? 'abacus_hit_site' : 'abacus_hit_'+k; }
+  function hitDone(k){ try{ return sessionStorage.getItem(sKey(k))==='1'; }catch(e){ return false; } }
+  function markHit(k){ try{ sessionStorage.setItem(sKey(k),'1'); }catch(e){} }
+  function lastVal(k){
+    try{ var v=localStorage.getItem('abacus_last_'+k); if(v===null) return null; var n=parseInt(v,10); return isNaN(n)?null:n; }
+    catch(e){ return null; }
+  }
+  function saveVal(k,n){ try{ localStorage.setItem('abacus_last_'+k,String(n)); }catch(e){} }
+  function fmt(n){ try{ return Number(n).toLocaleString('en-US'); }catch(e){ return String(n); } }
+  function paint(k,n){
+    if(typeof n!=='number'||!isFinite(n)||n<0) return;
+    var els=document.querySelectorAll('[data-abacus-key="'+k+'"]');
+    for(var i=0;i<els.length;i++){
+      var ns=els[i].querySelectorAll('.stat-n');
+      for(var j=0;j<ns.length;j++){ ns[j].textContent=fmt(n); }
+      var us=els[i].querySelectorAll('.stat-u');
+      for(var j=0;j<us.length;j++){
+        var one=us[j].getAttribute('data-one'), many=us[j].getAttribute('data-many');
+        if(one&&many){ us[j].textContent=(n===1?one:many); }
+      }
+      els[i].removeAttribute('hidden');
+      els[i].setAttribute('data-abacus-value',String(n));
+    }
+  }
+  function fetchCount(k,wantHit){
+    var mode=(wantHit&&!automated&&!hitDone(k))?'hit':'get';
+    var url=API+'/'+mode+'/'+encodeURIComponent(NS)+'/'+encodeURIComponent(k);
+    var ctrl=('AbortController' in window)?new AbortController():null;
+    var timer=null;
+    if(ctrl){ timer=setTimeout(function(){ ctrl.abort(); },TIMEOUT); }
+    var opts={cache:'no-store'};
+    if(ctrl){ opts.signal=ctrl.signal; }
+    return fetch(url,opts).then(function(r){
+      if(timer){ clearTimeout(timer); }
+      if(!r.ok) throw new Error('abacus '+r.status);
+      return r.json();
+    }).then(function(d){
+      if(!d||typeof d.value!=='number') throw new Error('abacus payload');
+      if(mode==='hit'){ markHit(k); }
+      saveVal(k,d.value);
+      return d.value;
+    }).catch(function(e){
+      if(timer){ clearTimeout(timer); }
+      var lv=lastVal(k);
+      if(lv!==null) return lv;
+      throw e;
+    });
+  }
+  var chain=Promise.resolve();
+  order.forEach(function(k){
+    chain=chain.then(function(){
+      return fetchCount(k,keys[k].hit).then(function(n){ paint(k,n); }).catch(function(){});
+    });
+  });
+})();
+</script>
+
+</body>
+</html>
